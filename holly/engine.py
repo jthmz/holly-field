@@ -60,6 +60,11 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
             run.note("No live hosts in scope. Nothing further to enumerate.")
         else:
             _enumerate_phase(run, [h.ip for h in hosts], ports, profile)
+            # One nuclei pass over every discovered HTTP target (no-op unless
+            # nuclei is installed). Runs after per-host work so it sees the full
+            # target list; failures here must not sink the run.
+            if scope.wants("fingerprint") and not run.cancelled.is_set():
+                _safe(fingerprint.nuclei_scan, run, profile)
             _summary_findings(run)
     finally:
         if cap_thread is not None:
