@@ -1,74 +1,111 @@
-# Holly Field maintainer handoff
+# Holly Field — maintainer handoff (2.0 "Matrix Rain")
 
-Start from the [1.2 application commit](https://github.com/jthmz/holly-field/commit/e9b761ebfcc7a60200c2f8e05a217e82179393c5). Joe Martin's aim is a one-click, offline Linux field review that explains what was measured, what needs attention and what evidence is still missing. A client should be able to trace a conclusion back to its source without a cloud account or access to the developer's infrastructure.
+Holly Field 2.0 is an **authorized network reconnaissance & assessment console**.
+It discovers live hosts, enumerates services, fingerprints web/TLS surfaces,
+ranks exposure, and produces a self-contained report — driven from a headless
+CLI, a localhost browser "command deck", or exploding live terminals. The core
+engine is **standard-library only**; external tools (nmap, arp-scan, whatweb,
+tcpdump, …) are auto-detected and used when present, with pure-Python fallbacks
+when they are not.
+
+> Everything is scope- and authorization-gated by design. Holly refuses to run
+> without an explicit authorization acknowledgement, an operator name, and an
+> engagement reference; it refuses public ranges unless forced, caps scope size,
+> and keeps the intrusive modules (credential checks, packet capture) **off by
+> default**. See `holly/scope.py` — that guardrail is the most important part of
+> the codebase and must not regress.
 
 ## First 15 minutes
 
-From a fresh checkout with Python 3.10 or newer, run the following as a regular user.
+From a fresh checkout with Python 3.10+ (3.13 in CI), as a regular user:
 
 ```sh
-python3 -B -m unittest discover -s tests -v
-python3 -B demo.py
+python3 -m unittest discover -s tests -v     # full suite (54+ tests)
+python3 demo.py                              # synthetic end-to-end demo
 ```
 
-The [demo](demo.py) checks the committed installer against a fresh in-memory build and its SHA-256 digest. It runs the bundled collector with synthetic inputs for about ten seconds, without installing the app or starting GTK. Open the printed temporary HTML path. The page is marked fictional. Use ordinary Python without optimization because the demo uses assertions.
+`demo.py` stands up harmless loopback listeners (a fake Redis datastore and an
+admin login page), then runs a *real* Holly assessment scoped to `127.0.0.1/32`
+only and writes an HTML/JSON/CSV report. It should report one host, two
+services, and at least a HIGH (open datastore) and a MEDIUM (admin surface)
+finding, then print the report path. Nothing leaves loopback.
 
-1. Expect 21 unique endpoint outcomes, ten counter samples and one inventory event. The event list holds 31 entries. The separate ledger shows 500 fictional installed records with one incomplete record.
-2. Select a review item and an evidence gap. Verify the source, next step and responsible team. Try **Hear Holly**, **Pause rain** and print preview. A saved report never resumes collection.
-3. Use an invented site alias and authorization reference. Export a blank worksheet, supply a dated answer and attach the CSV. Check the scope summary and action export. Save evidence JSON and repeat with a later demo run to compare. Use the same site and authorization reference on both fictional reports. Each demo has a new ID beginning with DEMO.
-4. Follow the [Linux installation instructions](README.md#run-on-linux) to test the desktop. Hide the live window mid-run and verify exactly one report still opens. Report files contain private evidence. Keep them outside the repo.
-
-## Research and decisions
-
-Read the [20-source comparison](COMPARISONS.md) for source links, the feature derived from each reference and the limits. It is a design review. No vendor benchmark was performed. The [reporting references](README.md#reporting-references) explain the provenance of the scope and remediation guidance.
-
-| Question | Decision and reason |
-|---|---|
-| What transfers from small field appliances? | A repeatable local job, immediate visual feedback and a durable report. Collection stays confined to the endpoint and separately supplied evidence. The app never needs the operator's home VPN. |
-| Why distinguish completion from evidence? | A collector can finish successfully and report unknown. Count every returned result once. A review flag represents usable evidence. An observation does not imply a pass. |
-| Why split the displays? | GTK reflects callbacks during collection. The browser displays a frozen snapshot. Animations and voice aid interpretation and contribute no findings. Render failures must never rerun collection. |
-| Why keep separate totals? | One endpoint, thousands of package rows and many policy attestations have different denominators. Summing them would exaggerate independent coverage. |
-| Why keep local artifacts? | Offline operation is a requirement. HTML embeds evidence and media. It is unencrypted and unsigned. The digest checks build consistency but cannot authenticate a release by itself. |
-
-## Trace a result through the code
-
-| Start here | Responsibility |
-|---|---|
-| [collect.py](app/collect.py) | Eight base readings, bounded local command execution and aggregate output. The Linux installer is the supported path. Mac helpers do not imply parity. |
-| [posture.py](app/posture.py) | Eight further readings, five kernel counter summaries and an independent Debian package ledger. A reset or changing interface set invalidates the counter window. Partial samples may still be visible. |
-| [stage.py](app/stage.py) | A worker runs collection once and queues updates for GTK. Cairo and the simpler text presentation share the same data. |
-| [launcher.py](app/launcher.py) and [build.py](build.py) | Build concatenates modules and embeds images, audio and scripts. Launcher installs per user, writes a private HTML snapshot and opens the default browser. Preserve the script hash and escaping when changing templates. |
-| [report.js](app/report.js) and [deck.js](app/deck.js) | Control descriptions, owner questions, input validation, comparison, exports and event selection. Keep identifiers stable across versions. Coverage group membership is explicit in deck.js. |
-| [narrate.js](app/narrate.js), [captions](assets/captions.json) and [art.js](app/art.js) | Recorded speech selection, portraits and optional rendering. Test readable text when sound, WebGL or motion is disabled. |
-
-The current JSON schema is `holly-field/1`. The endpoint key is the control ID. An owner row uses `control@UPPERCASE_SCOPE`. Compare only earlier, distinct run IDs with the same platform, site and authorization reference. These fields do not prove endpoint identity. A changed state warrants investigation. A missing row never proves remediation.
-
-## Validation record and limitations
-
-| Evidence from the 1.2 work | What remains uncertain |
-|---|---|
-| Two successive Linux versions completed all 21 outcomes in about ten seconds on a physical MATE desktop. The status categories matched across versions. | This verifies the workflow on one host. It says nothing about another distribution or customer environment. |
-| Ten unit tests passed. A synthetic inventory test included 2,502 installed entries, a duplicate, missing fields, an unsettled package and a malformed state. | The package ledger covers metadata hygiene only. A missing or unreadable package database must stay unavailable. |
-| Manual Edge checks exercised desktop and 390-pixel layouts, selection of findings, reduced motion, 1,020 records across 30 scopes, the 2,000-row limit, rejection of 2,001 rows, duplicates and stale records. | Browser checks are not part of the Python suite. Recheck Firefox, audio, long reports and print layout before shipping UI changes. |
-| The committed bundle matched a fresh build and its checksum. | Signing and independent release provenance remain open. |
-
-## Next work in priority order
-
-1. **Improve gap explanations.** Distinguish missing local utilities, denied reads and unsupported environments. Keep results unknown when evidence is insufficient. Cover each case with fixtures.
-2. **Make retests clearer.** Show added, unchanged, changed and missing evidence separately. Require explicit scope confirmation and preserve the previous run ID in comparisons.
-3. **Automate browser regressions.** Reproduce the manual cases above with synthetic files, including stale dates, malformed input and no external requests. Test large action exports against the receiving application before claiming compatibility.
-4. **Keep counts consistent.** Adding a control requires updating the collector, report definitions, group membership, stage denominator, demo assertions and documentation. Include observed, review and unavailable cases where applicable. Check narration coverage.
-
-## Release checklist
-
-Run tests before and after changes. For application changes rebuild the installer, refresh the digest, rerun the demo and inspect the staged diff.
+Then try the real entry points against a network **you are authorized to test**:
 
 ```sh
-python3 -B build.py
-(cd dist && sha256sum Holly-Field.run > SHA256SUMS)
-python3 -B demo.py
-git diff --check
-git status --short
+python3 -m holly.cli tools                                   # what tooling is detected
+python3 -m holly.cli scan -t 192.168.1.0/24 -o you -r REF-1 --yes
+python3 -m holly.cli deck                                    # browser command deck
+python3 -m holly.cli ignite -t auto -o you -r REF-1 --yes -m all   # deck + terminals + scan
 ```
 
-Review the explicit allowlist in [.gitignore](.gitignore) for new files. Commit sources, tests, docs and corresponding distribution together. Never force-add customer evidence, private deployment scripts, credentials or host-specific settings. Update this document with results, unresolved questions and changes to assumptions. Keep site-specific notes in the operator's private records.
+## Architecture — trace a run through the code
+
+A run flows **discovery → (per host) enumerate → fingerprint → assess →
+optional credentials**, fanned across the machine's cores and streamed onto an
+event bus that feeds the deck, the terminals, and the report simultaneously.
+
+| Module | Responsibility |
+|---|---|
+| `holly/scope.py` | **The guardrail.** Builds/validates scope, authorization, module gating, host caps, exclusion-aware `contains()`/`iter_hosts()`. Every probe checks `contains()`. |
+| `holly/model.py` | Immutable records (`Host`/`Service`/`Finding`/`Event`), thread-safe `Bus` (pub/sub + replay backlog) and `Run` accumulator. |
+| `holly/tools.py` | Safe subprocess layer (fixed `SAFE_PATH`, arg lists, clean env, timeouts, output caps) and external-tool capability detection. |
+| `holly/netutil.py` | Pure-Python primitives: interface/ARP discovery, bounded async connect-scanner, reverse DNS, HTTP/TLS probes. The always-available fallback path. |
+| `holly/discover.py` | Merges ARP cache + arp-scan + `nmap -sn` + mDNS + Python TCP sweep into a host list. |
+| `holly/services.py` | Port/service enumeration (`nmap -sV` or Python fallback), banner→service guessing. |
+| `holly/fingerprint.py` | HTTP title/header + TLS certificate enrichment, optional `whatweb`. |
+| `holly/assess.py` + `holly/signatures/risk.json` | Identification-only rules: cleartext protocols, open datastores, admin surfaces, weak TLS, stale-version advisories. |
+| `holly/credentials.py` | **GATED.** Conservative default-credential check (FTP, HTTP Basic). Every attempt is audit-logged; only a genuine 2xx counts as acceptance. |
+| `holly/capture.py` | **GATED, root-only.** Bounded passive `tcpdump`; writes a `0600` pcap and a talker summary. |
+| `holly/engine.py` | The orchestrator. `run_assessment()` ties the phases together with a `ThreadPoolExecutor` sized by the intensity profile. |
+| `holly/console.py` + `holly/web/` | Localhost, token-gated `ThreadingHTTPServer` serving the matrix deck (SSE event stream, radial map, findings feed) under a strict CSP. |
+| `holly/terminals.py` | Per-view ANSI log files tailed by spawned terminal emulators ("explode into terminals"). |
+| `holly/report.py` | Self-contained HTML (scorecard + ranked findings + inventory + audit trail), JSON and CSV. Reports are written `0600`. |
+| `holly/profile.py` | `STEALTH`/`NORMAL`/`AGGRESSIVE`/`INSANE` timing & parallelism presets. |
+
+The legacy 1.2 offline endpoint-review app still lives under `app/` with its own
+tests (`tests/test_inventory.py`, `tests/test_posture.py`) and is untouched by
+the 2.0 work.
+
+## Safety invariants (do not regress)
+
+1. No scan without `authorized=True`, an operator, and a reference.
+2. Public/reserved/multicast ranges refused unless explicitly forced; scope size capped.
+3. `credentials` and `capture` never run unless the operator names them, the
+   scope is authorized, and (for capture) the process is privileged. Every
+   credential attempt is written to the audit trail. Covered by
+   `tests/test_safety_gating.py`.
+4. The web deck binds `127.0.0.1` only, is token-gated (`secrets.compare_digest`),
+   serves a strict CSP, and must not bypass the host cap.
+5. All user-influenced text in the HTML report is `html.escape`-d.
+
+## Build & release
+
+```sh
+python3 build.py                 # writes dist/Holly-Field.run + dist/SHA256SUMS
+python3 demo.py                  # sanity-check the pipeline
+python3 -m unittest discover -s tests
+git diff --check && git status --short
+```
+
+`build.py` produces a self-contained POSIX self-extractor (`dist/Holly-Field.run`)
+that drops the `holly/` package, web deck and signatures into `~/.local`, installs
+a `holly` launcher and a desktop entry, refuses to run as root, and verifies its
+own SHA-256 payload. `pip install .` exposes the same `holly` command. Review the
+explicit allowlist in `.gitignore` when adding files; never commit customer
+evidence, pcaps, reports, or credentials.
+
+## Roadmap (from the capability/market/UX/audit review)
+
+Prioritized, highest-leverage first:
+
+1. **Quick wins** — wire `nuclei` in for real (template-scan findings), a
+   fragile-host safety layer (per-run exclusions, conservative rates,
+   probe-before-sweep), signed reports + SBOM, tool-version run metadata.
+2. **Differentiators** — web screenshotting (gowitness/EyeWitness thumbnails in
+   the report), run-to-run diffing + a baseline store, deeper SMB/SNMP enum, and
+   the "Holly companion" field-UX layer (topology graph, trophy case).
+3. **Platform** — offline CVE/CPE enrichment DB, a plugin architecture,
+   compliance-mapped reporting (PCI/NIST/CIS control IDs), asyncio migration.
+
+See `COMPARISONS.md` for the competitive/design review and source links.
