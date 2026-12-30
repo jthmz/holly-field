@@ -56,6 +56,8 @@ event bus that feeds the deck, the terminals, and the report simultaneously.
 | `holly/fingerprint.py` | HTTP title/header + TLS certificate enrichment, optional `whatweb`. |
 | `holly/assess.py` + `holly/signatures/risk.json` | Identification-only rules: cleartext protocols, open datastores, admin surfaces, weak TLS, stale-version advisories. |
 | `holly/cve.py` + `holly/signatures/cve_seed.json` | Offline CVE/CPE enrichment. In-memory SQLite seed (always on) + optional on-disk NVD-synced DB (`cve-sync`). Matches service versions to real CVE IDs locally — no version egress. Numeric version bounds via `_vtuple` (mirrors `assess._vtuple`). |
+| `holly/smbenum.py` | SMB deep enumeration. Orchestrates read-only SMB NSE scripts via nmap (`-oX`), parses the XML, and maps to findings (SMBv1, signing-not-required, anonymous shares, OS/domain disclosure). Self-gating on `nmap` + an open SMB port; runs under `fingerprint` scope. No brute/exploit scripts. |
+| `holly/snmp.py` | **GATED.** Pure-Python SNMP v1/v2c (self-contained BER codec + GET/GetNext walk). Reads the `system` MIB from hosts answering a weak community. Community guessing = credential testing: same gate as `credentials`, rate-limited, audit-logged, read-only (no SET). |
 | `holly/credentials.py` | **GATED.** Conservative default-credential check (FTP, HTTP Basic). Every attempt is audit-logged; only a genuine 2xx counts as acceptance. |
 | `holly/capture.py` | **GATED, root-only.** Bounded passive `tcpdump`; writes a `0600` pcap and a talker summary. |
 | `holly/engine.py` | The orchestrator. `run_assessment()` ties the phases together with a `ThreadPoolExecutor` sized by the intensity profile. |
@@ -74,8 +76,10 @@ the 2.0 work.
 2. Public/reserved/multicast ranges refused unless explicitly forced; scope size capped.
 3. `credentials` and `capture` never run unless the operator names them, the
    scope is authorized, and (for capture) the process is privileged. Every
-   credential attempt is written to the audit trail. Covered by
-   `tests/test_safety_gating.py`.
+   credential attempt is written to the audit trail. **SNMP community guessing
+   (`holly/snmp.py`) is credential testing and lives behind the same
+   `credentials` gate** — read-only, rate-limited, every community audit-logged.
+   Covered by `tests/test_safety_gating.py` and `tests/test_snmp.py`.
 4. The web deck binds `127.0.0.1` only, is token-gated (`secrets.compare_digest`),
    serves a strict CSP, and must not bypass the host cap.
 5. All user-influenced text in the HTML report is `html.escape`-d.

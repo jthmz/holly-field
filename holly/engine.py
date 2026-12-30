@@ -141,11 +141,20 @@ def _enumerate_phase(run: Run, ips: list[str], ports: list[int], profile: Profil
 
             if run.scope.wants("fingerprint"):
                 fingerprint.fingerprint_host(run, ip, host_profile)
+                # Deep SMB enumeration via nmap NSE (read-only; no-op without
+                # nmap or an SMB port). Softened on fragile hosts like the rest.
+                if not run.cancelled.is_set():
+                    from . import smbenum
+                    smbenum.enum_host(run, ip, host_profile)
             if run.scope.wants("assess"):
                 assess.assess_host(run, ip)
             # Active credential testing is withheld from fragile devices.
             if run.scope.wants("credentials") and not is_fragile:
                 credentials.check_host(run, ip, host_profile)
+                # Weak-SNMP-community enumeration is credential testing too:
+                # same gate, audit-logged, read-only, fragile hosts excluded.
+                from . import snmp
+                snmp.enum_host(run, ip, host_profile)
         except Exception as exc:  # one bad host must not sink the run
             run.note(f"Host {ip} raised {type(exc).__name__}: {exc}")
         finally:

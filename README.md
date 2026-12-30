@@ -33,6 +33,13 @@ it runs anywhere. Created by Joe Martin.
   bundled, curated seed database (SQLite, stdlib-only) that works **fully offline, with no target
   version ever sent to a third party**. `holly cve-sync --feed nvdcve.json` builds a full local
   NVD-backed database; `holly scan … --cve-db cve.db` layers it on top of the seed.
+- **SMB deep enumeration** — when `nmap` is present and a host exposes SMB, a focused read-only
+  NSE suite surfaces SMBv1 still enabled, message signing not required (NTLM-relay exposure),
+  anonymous/guest share access, and host/OS/domain disclosure. Parsed from nmap XML.
+- **SNMP enumeration** *(gated)* — a pure-Python SNMP v1/v2c client (hand-rolled BER codec, GET +
+  GetNext walk) reads the `system` MIB from gear answering a default/weak community. Treated as
+  credential testing: gated behind the `credentials` module, rate-limited, audit-logged, read-only
+  (never an SNMP SET).
 - **Fragile-host safety** — detects OT/ICS, printing and embedded gear (Modbus, S7, DNP3,
   EtherNet/IP, BACnet, JetDirect…), softens scan intensity on the loud profiles before the
   full sweep, and withholds active credential testing. A `--exclude-file` do-not-scan list
@@ -128,7 +135,7 @@ proof of exploitability. Verify every finding with the asset owner before acting
 ## Build & test
 
 ```sh
-python3 -B -m unittest discover -s tests -v    # 109 tests, no network beyond localhost
+python3 -B -m unittest discover -s tests -v    # 138 tests, no network beyond localhost
 python3 -B demo.py                             # synthetic end-to-end run against loopback
 python3 -B build.py                            # rebuild dist/Holly-Field.run + SHA256SUMS
 ```
