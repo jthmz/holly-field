@@ -8,6 +8,7 @@ scope, the process is privileged, and ``tcpdump`` is installed.
 from __future__ import annotations
 
 import re
+import subprocess
 import threading
 from collections import Counter
 from pathlib import Path
@@ -44,8 +45,12 @@ def capture(run: Run, out_dir: Path, iface: str | None = None,
     seconds = max(1, min(seconds, 300))
     run.note(f"Passive capture starting on {iface} (cap {packets} packets / {seconds}s).")
 
+    # tcpdump writes packets to the -w file; its own stdout/stderr are noise we
+    # never read. Leaving them as pipes lets a chatty tcpdump block on a full
+    # stderr buffer, so send both to /dev/null.
     proc = tools.popen("tcpdump", "-i", iface, "-nn", "-q", "-c", str(packets),
-                       "-w", str(pcap))
+                       "-w", str(pcap),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if proc is None:
         run.set_stage("capture", "skipped")
         return None
@@ -60,6 +65,16 @@ def capture(run: Run, out_dir: Path, iface: str | None = None,
         timer.cancel()
     if run.cancelled.is_set():
         _terminate(proc)
+    # Reap it even on the clean-exit path, so no zombie lingers.
+    _terminate(proc)
+
+    # The pcap is written by root and can hold sensitive segment traffic; lock
+    # it down to the operator like the reports are.
+    try:
+        if pcap.exists():
+            pcap.chmod(0o600)
+    except OSError:
+        pass
 
     summary = _summarize(pcap, run)
     summary["pcap"] = str(pcap)
@@ -78,10 +93,24 @@ def _primary_iface() -> str | None:
 
 
 def _terminate(proc) -> None:
+    """Stop and reap ``proc`` idempotently (safe to call more than once)."""
+    if proc.poll() is not None:
+        return
     try:
         proc.terminate()
     except (OSError, AttributeError):
         pass
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        try:
+            proc.kill()
+        except (OSError, AttributeError):
+            pass
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            pass
 
 
 def _summarize(pcap: Path, run: Run) -> dict:

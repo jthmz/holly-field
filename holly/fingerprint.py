@@ -3,7 +3,8 @@
 Runs over the services discovered on a host, enriching web and TLS endpoints
 with the kind of detail that drives findings: server banners, page titles,
 certificate subjects and expiry, powered-by headers. Optionally shells out to
-``whatweb`` and ``nuclei`` when they are installed for deeper coverage.
+``whatweb`` when it is installed for deeper web-technology coverage. (Template
+scanning via ``nuclei`` is detected in the arsenal but wired in separately.)
 """
 from __future__ import annotations
 

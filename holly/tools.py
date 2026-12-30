@@ -94,15 +94,21 @@ def run(name: str, *args: str, timeout: float = 20.0, input_text: str | None = N
     return (proc.returncode, proc.stdout[:max_bytes], proc.stderr[:max_bytes])
 
 
-def popen(name: str, *args: str, **kwargs) -> subprocess.Popen | None:
-    """Start a long-running binary (e.g. masscan, tcpdump) for streaming reads."""
+def popen(name: str, *args: str, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+          **kwargs) -> subprocess.Popen | None:
+    """Start a long-running binary (e.g. masscan, tcpdump) for streaming reads.
+
+    ``stdout``/``stderr`` default to pipes for callers that read them. Pass
+    ``subprocess.DEVNULL`` when nothing drains the streams — an undrained pipe
+    fills and deadlocks a chatty child (tcpdump writes to a file, not stdout).
+    """
     exe = which(name)
     if not exe:
         return None
     env = {"LC_ALL": "C", "PATH": SAFE_PATH, "LANG": "C"}
     return subprocess.Popen(
         [exe, *args], env=env, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        stdout=stdout, stderr=stderr,
         encoding="utf-8", errors="replace", bufsize=1, **kwargs)
 
 

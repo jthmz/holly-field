@@ -128,7 +128,10 @@ async function onLaunch(e) {
     intensity: state.intensity, ports: state.ports, modules,
     authorized: $("#authorized").checked,
     allow_public: $("#allow_public") ? $("#allow_public").checked : false,
-    allow_large: true,
+    // Never auto-bypass the host cap from the UI. If the scope exceeds
+    // DEFAULT_HOST_CAP the server returns an error we surface in #arm-error,
+    // matching the guardrail the CLI enforces.
+    allow_large: false,
   };
   if (!params.authorized) { err.textContent = "Tick the authorization box — Holly will not run without it."; return; }
   $("#launch").disabled = true; $("#launch").textContent = "◢ ARMING… ◣";

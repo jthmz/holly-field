@@ -12,6 +12,7 @@ import json
 import re
 import socket
 import ssl
+import threading
 from dataclasses import dataclass
 
 from . import tools
@@ -116,14 +117,26 @@ def arp_table() -> dict[str, str]:
 
 
 def reverse_dns(ip: str, timeout: float = 1.5) -> str | None:
-    old = socket.getdefaulttimeout()
-    try:
-        socket.setdefaulttimeout(timeout)
-        return socket.gethostbyaddr(ip)[0]
-    except (OSError, socket.herror):
-        return None
-    finally:
-        socket.setdefaulttimeout(old)
+    """Reverse-resolve ``ip`` with a hard per-call timeout and no global state.
+
+    ``socket.gethostbyaddr`` takes no timeout, and ``socket.setdefaulttimeout``
+    is process-global and not thread-safe — called concurrently from the
+    discovery thread pool it races and can corrupt the timeout for every other
+    socket in the process. We run the blocking lookup in a throwaway daemon
+    thread instead and abandon it if it overruns.
+    """
+    result: list[str | None] = [None]
+
+    def _lookup() -> None:
+        try:
+            result[0] = socket.gethostbyaddr(ip)[0]
+        except (OSError, socket.herror):
+            result[0] = None
+
+    t = threading.Thread(target=_lookup, name=f"rdns-{ip}", daemon=True)
+    t.start()
+    t.join(timeout)
+    return result[0]
 
 
 # --- connect scanning -----------------------------------------------------
@@ -161,14 +174,35 @@ async def _probe_port(ip: str, port: int, timeout: float) -> tuple[int, bool, st
 
 async def _scan_host(ip: str, ports: list[int], timeout: float,
                      per_host_conc: int) -> list[tuple[int, str]]:
-    sem = asyncio.Semaphore(per_host_conc)
+    """Connect-scan ``ports`` on ``ip`` with a bounded number of live sockets.
 
-    async def guarded(p: int):
-        async with sem:
-            return await _probe_port(ip, p, timeout)
+    A fixed pool of ``per_host_conc`` workers pulls ports from a queue, so at
+    most that many coroutines — and open sockets — exist at any instant, even
+    for a full 65 535-port sweep. The previous ``gather`` over one coroutine per
+    port pre-created every task up front; multiplied across the engine's host
+    threads that blew past ``ulimit -n`` and exhausted memory.
+    """
+    if not ports:
+        return []
+    queue: asyncio.Queue[int] = asyncio.Queue()
+    for p in ports:
+        queue.put_nowait(p)
+    open_ports: list[tuple[int, str]] = []
 
-    results = await asyncio.gather(*(guarded(p) for p in ports))
-    return [(p, b) for (p, is_open, b) in results if is_open]
+    async def worker() -> None:
+        while True:
+            try:
+                p = queue.get_nowait()
+            except asyncio.QueueEmpty:
+                return
+            port, is_open, banner = await _probe_port(ip, p, timeout)
+            if is_open:
+                open_ports.append((port, banner))
+
+    n_workers = max(1, min(per_host_conc, len(ports)))
+    await asyncio.gather(*(worker() for _ in range(n_workers)))
+    open_ports.sort(key=lambda item: item[0])
+    return open_ports
 
 
 def connect_scan(ip: str, ports: list[int], timeout: float = 1.0,

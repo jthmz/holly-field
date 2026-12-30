@@ -95,7 +95,12 @@ def _http_basic(run: Run, ip: str, port: int, tls: bool, delay: float) -> list[F
             break
         run.note(f"cred-check http-basic {ip}:{port} user={user!r}")
         status = _basic_try(ip, port, tls, user, pw)
-        if status is not None and status not in (401, 403):
+        # Only a genuine 2xx is acceptance. The endpoint already returned 401 to
+        # the unauthenticated baseline (checked in _basic_realm); a 3xx redirect
+        # or 5xx error here means the Basic header was ignored, NOT that the
+        # password worked. Reporting those was a credibility-destroying false
+        # positive in a security tool.
+        if status is not None and 200 <= status < 300:
             f = Finding("high", "Default credentials accepted on HTTP Basic auth", ip, port,
                         f"HTTP Basic login succeeded (status {status}) with {user}/{pw or '<blank>'}"
                         f" on realm {realm!r}.",
