@@ -2,6 +2,8 @@
 
 An offline Linux endpoint review with a live display, spoken findings and a printable report. Created by Joe Martin.
 
+![Holly Field live review rendered with fictional demo data](assets/preview.png)
+
 **[Download Holly-Field.run](https://raw.githubusercontent.com/jthmz/holly-field/main/dist/Holly-Field.run)** · [SHA-256 checksum](dist/SHA256SUMS) · [Collector](app/collect.py) · [Evidence rules](app/report.js)
 
 ## Run on Linux

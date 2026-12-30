@@ -231,6 +231,7 @@ def _holly_field_window(events, done, start):
         def arc(x, y, radius, col, alpha=1, stroke=1, angle=0, span=tau):
             ink(col, alpha)
             c.set_line_width(stroke)
+            c.new_path()
             c.arc(x, y, radius, angle, angle+span)
             c.stroke()
 
@@ -341,7 +342,7 @@ def _holly_field_window(events, done, start):
         text(52, 490, "Local evidence  /  Read only", 15, muted)
         ray(50, 512, 380, 512, "#284653")
         text(51, 544, "LINK COUNTERS", 12, cyan, True, True)
-        text(380, 544, str(len(samples))+" samples", 12, muted, False, True, right=True)
+        text(380, 544, str(len(samples))+(" sample" if len(samples)==1 else " samples"), 12, muted, False, True, right=True)
         if samples:
             last = samples[-1][2]
             if len(last) > 39:
