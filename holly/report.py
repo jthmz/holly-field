@@ -80,6 +80,7 @@ def _html(run: Run, snap: dict) -> str:
         findings_html=_findings_html(run),
         hosts_html=_hosts_html(run, snap),
         services_html=_services_html(run),
+        screenshots_html=_screenshots_html(run),
         capture_html=_capture_html(snap.get("capture")),
         warnings_html=_warnings_html(scope.get("warnings", [])),
         audit_html="".join(f"<li>{html.escape(a)}</li>" for a in snap["audit"][-60:]),
@@ -143,6 +144,22 @@ def _services_html(run: Run) -> str:
     return ('<table class="grid"><thead><tr><th>Host</th><th>Port</th><th>Service</th>'
             '<th>Product / version</th><th>Banner</th></tr></thead><tbody>'
             + "".join(rows) + "</tbody></table>")
+
+
+def _screenshots_html(run: Run) -> str:
+    from . import screenshots
+    shots = screenshots.thumbnails(run)
+    if not shots:
+        return ""
+    tiles = "".join(
+        f'<figure class="shot"><img src="{s["data_uri"]}" alt="screenshot of '
+        f'{html.escape(s["label"])}" loading="lazy">'
+        f'<figcaption class="mono">{html.escape(s["label"])}</figcaption></figure>'
+        for s in shots)
+    total = len(getattr(run, "screenshots", {}) or {})
+    more = f" (showing {len(shots)} of {total})" if total > len(shots) else ""
+    return (f'<div class="sec"><h2>Web surfaces</h2><span>03b / VISUAL{html.escape(more)}</span></div>'
+            f'<div class="shots">{tiles}</div>')
 
 
 def _capture_html(cap: dict | None) -> str:
@@ -210,6 +227,10 @@ table.grid td{border-bottom:1px solid #112532;padding:7px 8px;vertical-align:top
 table.grid td.ip{color:var(--cyan);font-family:monospace}
 table.grid td.num{text-align:right;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);font-style:italic}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:8px 0}
+.shot{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.shot img{display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#04101a;border-bottom:1px solid var(--line)}
+.shot figcaption{padding:6px 9px;color:var(--cyan);font-size:12px}
 .warnbox{background:#2a1726;border:1px solid #6b2b45;border-radius:12px;padding:12px 16px;margin:16px 0}
 .warnbox b{color:#ff9fb6}
 .limits{color:var(--muted);font-size:13px}
@@ -257,6 +278,8 @@ _TEMPLATE = """<!doctype html>
 
 <div class="sec"><h2>Services</h2><span>03 / ENUMERATION</span></div>
 {services_html}
+
+{screenshots_html}
 
 {capture_html}
 

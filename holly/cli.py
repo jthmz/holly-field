@@ -61,6 +61,9 @@ def _add_scope_args(p: argparse.ArgumentParser) -> None:
                    help="Compare this run against the previous baseline for the same "
                         "authorization reference and record a new one. Optional DIR for the "
                         "baseline store (default: alongside the reports).")
+    p.add_argument("--screenshots", action="store_true",
+                   help="Screenshot every in-scope HTTP surface with headless Chrome/Chromium "
+                        "and embed thumbnails in the report (needs chrome/chromium installed).")
 
 
 def _scope_from_args(a) -> Scope:
@@ -165,7 +168,8 @@ def cmd_scan(a) -> int:
         run_assessment(run=run, profile=profile, port_list=port_list,
                        out_dir=Path(a.out), write_report=True,
                        sign_key=getattr(a, "sign_key", None),
-                       baseline_dir=baseline_dir)
+                       baseline_dir=baseline_dir,
+                       screenshots=getattr(a, "screenshots", False))
     except KeyboardInterrupt:
         run.cancelled.set()
         print(f"\n{WARN}Interrupted — finishing in-flight work.{RESET}")

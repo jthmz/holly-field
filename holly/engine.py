@@ -25,7 +25,8 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
                    bus=None, out_dir: Path | None = None, write_report: bool = True,
                    capture_seconds: int = capmod.DEFAULT_SECONDS,
                    sign_key: str | None = None,
-                   baseline_dir: str | None = None) -> Run:
+                   baseline_dir: str | None = None,
+                   screenshots: bool = False) -> Run:
     """Execute a full assessment and return the completed :class:`Run`.
 
     Pass ``run`` to drive an already-created Run (so a live console can share its
@@ -67,6 +68,10 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
             # target list; failures here must not sink the run.
             if scope.wants("fingerprint") and not run.cancelled.is_set():
                 _safe(fingerprint.nuclei_scan, run, profile)
+            # Web screenshotting (opt-in; no-op without a Chrome/Chromium binary).
+            if screenshots and not run.cancelled.is_set():
+                from . import screenshots as shots
+                _safe(shots.capture, run, out_dir, profile)
             _summary_findings(run)
     finally:
         if cap_thread is not None:
