@@ -12,6 +12,7 @@ import io
 import json
 from pathlib import Path
 
+from . import compliance
 from .model import Run, SEVERITIES, sev_rank
 from .version import AUTHOR, PRODUCT, VERSION
 
@@ -35,6 +36,7 @@ def write_all(run: Run, out_dir: Path,
         "json": out_dir / f"{stem}.json",
         "csv": out_dir / f"{stem}-findings.csv",
     }
+    snap["compliance"] = compliance.summary(run)
     paths["json"].write_text(json.dumps(snap, indent=2), encoding="utf-8")
     paths["csv"].write_text(_csv(run), encoding="utf-8")
     paths["html"].write_text(_html(run, snap), encoding="utf-8")
@@ -55,10 +57,14 @@ def _csv(run: Run) -> str:
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["severity", "title", "host", "port", "category", "detail",
-                "recommendation", "evidence", "references", "status"])
+                "recommendation", "evidence", "references",
+                "pci_dss", "nist_800_53", "cis_controls", "status"])
     for f in run.findings():
+        ctrls = compliance.controls_for(f.category)
         w.writerow([f.severity, f.title, f.ip, f.port or "", f.category, f.detail,
-                    f.recommendation, f.evidence, " ".join(f.refs), "open"])
+                    f.recommendation, f.evidence, " ".join(f.refs),
+                    " ".join(ctrls.get("pci", [])), " ".join(ctrls.get("nist", [])),
+                    " ".join(ctrls.get("cis", [])), "open"])
     return buf.getvalue()
 
 
@@ -81,6 +87,7 @@ def _html(run: Run, snap: dict) -> str:
         hosts_html=_hosts_html(run, snap),
         services_html=_services_html(run),
         screenshots_html=_screenshots_html(run),
+        compliance_html=_compliance_html(run),
         capture_html=_capture_html(snap.get("capture")),
         warnings_html=_warnings_html(scope.get("warnings", [])),
         audit_html="".join(f"<li>{html.escape(a)}</li>" for a in snap["audit"][-60:]),
@@ -111,8 +118,48 @@ def _findings_html(run: Run) -> str:
   <p class="detail">{html.escape(f.detail)}</p>
   {f'<p class="evidence"><b>Evidence</b> {html.escape(f.evidence)}</p>' if f.evidence else ''}
   <p class="rec"><b>Recommendation</b> {html.escape(f.recommendation)}</p>{refs}
+  {_controls_chips(f.category)}
 </article>''')
     return "\n".join(cards)
+
+
+_FW_ABBR = {"pci": "PCI", "nist": "NIST", "cis": "CIS"}
+
+
+def _controls_chips(category: str) -> str:
+    controls = compliance.controls_for(category)
+    if not controls:
+        return ""
+    bits = []
+    for fw, ids in controls.items():
+        if not ids:
+            continue
+        label = _FW_ABBR.get(fw, fw.upper())
+        bits.append(f'<span class="ctrl"><em>{html.escape(label)}</em> '
+                    f'{html.escape(", ".join(ids))}</span>')
+    return '<div class="controls">' + "".join(bits) + "</div>" if bits else ""
+
+
+def _compliance_html(run: Run) -> str:
+    summ = compliance.summary(run)
+    fw_names = summ["frameworks"]
+    blocks = []
+    for fw, name in fw_names.items():
+        ctrls = summ["coverage"].get(fw, {})
+        if not ctrls:
+            continue
+        chips = "".join(
+            f'<span class="ctrlcount">{html.escape(cid)}<b>{n}</b></span>'
+            for cid, n in sorted(ctrls.items()))
+        blocks.append(f'<div class="fwblock"><h4>{html.escape(name)}</h4>'
+                      f'<div class="ctrlrow">{chips}</div></div>')
+    if not blocks:
+        return ""
+    note = html.escape(summ.get("note", ""))
+    return ('<div class="sec"><h2>Compliance coverage</h2><span>06 / CONTROLS</span></div>'
+            f'<p class="limits">Findings mapped to control families. The number on each control '
+            f'is how many findings touch it. {note}</p>'
+            '<div class="fwgrid">' + "".join(blocks) + "</div>")
 
 
 def _hosts_html(run: Run, snap: dict) -> str:
@@ -227,6 +274,15 @@ table.grid td{border-bottom:1px solid #112532;padding:7px 8px;vertical-align:top
 table.grid td.ip{color:var(--cyan);font-family:monospace}
 table.grid td.num{text-align:right;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);font-style:italic}
+.controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ctrl{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:2px 7px;background:#07131c}
+.ctrl em{color:var(--violet);font-style:normal;font-weight:700;letter-spacing:.04em;margin-right:4px}
+.fwgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.fwblock{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fwblock h4{margin:0 0 8px;font-size:13px;color:var(--cyan);letter-spacing:.04em}
+.ctrlrow{display:flex;flex-wrap:wrap;gap:6px}
+.ctrlcount{font-size:12px;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:2px 6px;display:inline-flex;gap:6px;align-items:center}
+.ctrlcount b{color:#06121c;background:var(--mint);border-radius:4px;padding:0 5px;font-size:11px}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:8px 0}
 .shot{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .shot img{display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#04101a;border-bottom:1px solid var(--line)}
@@ -280,6 +336,8 @@ _TEMPLATE = """<!doctype html>
 {services_html}
 
 {screenshots_html}
+
+{compliance_html}
 
 {capture_html}
 
