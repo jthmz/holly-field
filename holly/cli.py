@@ -38,6 +38,9 @@ def _add_scope_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("-t", "--targets", nargs="+", default=["auto"],
                    help="In-scope targets: CIDRs, ranges, IPs, or 'auto'. Default: auto.")
     p.add_argument("-x", "--exclude", nargs="*", default=[], help="Addresses/ranges to exclude.")
+    p.add_argument("--exclude-file", default=None, metavar="PATH",
+                   help="File of addresses/CIDRs to exclude, one per line (# comments ok). "
+                        "Use it for a standing do-not-scan list of fragile/OT hosts.")
     p.add_argument("-o", "--operator", default="", help="Operator name (for the audit trail).")
     p.add_argument("-r", "--reference", default="", help="Engagement/authorization reference.")
     p.add_argument("-m", "--modules", nargs="+", default=list(DEFAULT_MODULES),
@@ -55,10 +58,27 @@ def _add_scope_args(p: argparse.ArgumentParser) -> None:
 
 def _scope_from_args(a) -> Scope:
     from . import netutil
+    excludes = list(a.exclude)
+    excludes += _read_exclude_file(getattr(a, "exclude_file", None))
     return Scope.build(
         a.targets, operator=a.operator, reference=a.reference, authorized=a.authorized,
-        allow_public=a.allow_public, allow_large=a.allow_large, excludes=a.exclude,
+        allow_public=a.allow_public, allow_large=a.allow_large, excludes=excludes,
         modules=a.modules, local_nets=netutil.local_networks())
+
+
+def _read_exclude_file(path: str | None) -> list[str]:
+    """Read a do-not-scan list: one address/CIDR per line, '#' comments ignored."""
+    if not path:
+        return []
+    out: list[str] = []
+    try:
+        for raw in Path(path).read_text(encoding="utf-8").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if line:
+                out.append(line)
+    except OSError as exc:
+        raise ScopeError(f"Cannot read --exclude-file {path!r}: {exc}") from exc
+    return out
 
 
 def _require_auth(a) -> Scope | None:

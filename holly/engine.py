@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import assess, capture as capmod, credentials, discover, fingerprint, services
+from . import assess, capture as capmod, credentials, discover, fingerprint, fragile, services
 from . import ports as portcat
 from .model import Finding, Run
 from .profile import NORMAL, Profile
@@ -99,13 +99,31 @@ def _enumerate_phase(run: Run, ips: list[str], ports: list[int], profile: Profil
         if run.cancelled.is_set():
             return
         try:
-            services.enumerate_host(run, ip, ports, profile)
+            # Fragile-host safety: the loud profiles probe a few ICS/OT/printer
+            # indicator ports FIRST and, if the host answers, soften intensity
+            # before the full sweep rather than hammering fragile gear.
+            fragile_ports = fragile.probe(ip, profile) if profile.warn else []
+            is_fragile = bool(fragile_ports)
+            host_profile = fragile.gentle(profile) if is_fragile else profile
+
+            services.enumerate_host(run, ip, ports, host_profile)
+
+            # Quieter profiles (and anything missed by the pre-probe) still get
+            # caught here, from the enumerated services and banners.
+            if not is_fragile:
+                hit = fragile.looks_fragile_services(run, ip)
+                if hit:
+                    is_fragile, fragile_ports, host_profile = True, hit, fragile.gentle(profile)
+            if is_fragile:
+                fragile.note_fragile(run, ip, fragile_ports)
+
             if run.scope.wants("fingerprint"):
-                fingerprint.fingerprint_host(run, ip, profile)
+                fingerprint.fingerprint_host(run, ip, host_profile)
             if run.scope.wants("assess"):
                 assess.assess_host(run, ip)
-            if run.scope.wants("credentials"):
-                credentials.check_host(run, ip, profile)
+            # Active credential testing is withheld from fragile devices.
+            if run.scope.wants("credentials") and not is_fragile:
+                credentials.check_host(run, ip, host_profile)
         except Exception as exc:  # one bad host must not sink the run
             run.note(f"Host {ip} raised {type(exc).__name__}: {exc}")
         finally:
