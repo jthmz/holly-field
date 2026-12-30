@@ -54,6 +54,9 @@ def _add_scope_args(p: argparse.ArgumentParser) -> None:
                    help="Permit public/internet-routable ranges (needs written authorization).")
     p.add_argument("--allow-large", action="store_true", help="Permit scopes above the host cap.")
     p.add_argument("--out", default=str(default_report_dir()), help="Report output directory.")
+    p.add_argument("--sign-key", default=None, metavar="PEM",
+                   help="Private key (PEM) to detach-sign the report manifest via openssl, "
+                        "for chain-of-custody. A SHA-256 manifest + SBOM are always written.")
 
 
 def _scope_from_args(a) -> Scope:
@@ -154,7 +157,8 @@ def cmd_scan(a) -> int:
 
     try:
         run_assessment(run=run, profile=profile, port_list=port_list,
-                       out_dir=Path(a.out), write_report=True)
+                       out_dir=Path(a.out), write_report=True,
+                       sign_key=getattr(a, "sign_key", None))
     except KeyboardInterrupt:
         run.cancelled.set()
         print(f"\n{WARN}Interrupted — finishing in-flight work.{RESET}")

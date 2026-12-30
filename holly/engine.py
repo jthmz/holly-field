@@ -23,7 +23,8 @@ from .scope import Scope
 def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
                    profile: Profile = NORMAL, port_list: list[int] | None = None,
                    bus=None, out_dir: Path | None = None, write_report: bool = True,
-                   capture_seconds: int = capmod.DEFAULT_SECONDS) -> Run:
+                   capture_seconds: int = capmod.DEFAULT_SECONDS,
+                   sign_key: str | None = None) -> Run:
     """Execute a full assessment and return the completed :class:`Run`.
 
     Pass ``run`` to drive an already-created Run (so a live console can share its
@@ -80,7 +81,7 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
 
     if write_report:
         from . import report
-        paths = report.write_all(run, out_dir)
+        paths = report.write_all(run, out_dir, sign_key=sign_key)
         run.note("Report written: " + ", ".join(str(p) for p in paths.values()))
         run.bus.emit("report", stage="run", level="good",
                      message="Report ready", paths={k: str(v) for k, v in paths.items()})

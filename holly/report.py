@@ -21,7 +21,8 @@ SEV_COLOR = {
 }
 
 
-def write_all(run: Run, out_dir: Path) -> dict[str, Path]:
+def write_all(run: Run, out_dir: Path,
+              sign_key: str | Path | None = None) -> dict[str, Path]:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"holly-{run.started[:10]}-{run.run_id}"
@@ -42,6 +43,10 @@ def write_all(run: Run, out_dir: Path) -> dict[str, Path]:
             p.chmod(0o600)
         except OSError:
             pass
+    # Provenance: integrity manifest (hashes the artifacts above) + SBOM, plus an
+    # optional detached signature. Written after the reports so the hashes match.
+    from . import provenance
+    paths.update(provenance.write_provenance(run, out_dir, stem, paths, sign_key=sign_key))
     return paths
 
 
@@ -134,7 +139,7 @@ def _services_html(run: Run) -> str:
         extra = " ".join(x for x in (s.product, s.version, s.extrainfo) if x)
         rows.append(f'''<tr><td class="ip">{html.escape(s.ip)}</td>
   <td class="num">{s.port}/{html.escape(s.proto)}</td><td>{html.escape(s.name or '')}</td>
-  <td>{html.escape(extra)[:90]}</td><td class="mono">{html.escape((s.banner or '')[:70])}</td></tr>''')
+  <td>{html.escape(extra[:90])}</td><td class="mono">{html.escape((s.banner or '')[:70])}</td></tr>''')
     return ('<table class="grid"><thead><tr><th>Host</th><th>Port</th><th>Service</th>'
             '<th>Product / version</th><th>Banner</th></tr></thead><tbody>'
             + "".join(rows) + "</tbody></table>")
