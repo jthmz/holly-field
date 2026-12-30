@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holly / Field report</title><style>__CSS__</style></head>
+<body><main>
+<header><div class="brand"><img alt="" src="__ICON__"><strong>HOLLY</strong><em>FIELD REPORT</em></div><span class="live">LOCAL ONLY</span><button id="print">Print / Save PDF</button></header>
+<section class="hero">
+<div><div class="kicker" id="scope">ENDPOINT OBSERVATIONS</div><h1 id="heading">Field review</h1>
+<p id="summary"></p><p id="stamp"></p></div><div class="portrait"><img src="__FACE__" alt=""><i></i></div>
+</section>
+<div class="meter" id="metrics"></div>
+<div class="tools">
+<label>Site or asset alias<input maxlength="38" id="site" autocomplete="off" placeholder="Local endpoint"></label>
+<label>Authorization reference<input maxlength="38" id="auth" autocomplete="off" placeholder="For a client review"></label>
+<button id="add">Attach network CSV</button><button id="prev">Compare prior run</button>
+<input id="attach" type="file" accept=".csv" hidden><input type="file" id="prior" accept=".json" hidden>
+</div>
+<div id="notice" role="status"></div>
+<div class="sign" id="sign"></div>
+<section id="actions"><div class="sec"><h2>Review queue</h2><span>01 / REMEDIATION</span></div><div id="tasks"></div></section>
+<div id="bounds"></div>
+<section class="page"><div class="sec"><h2>Endpoint evidence</h2><span>02 / LOCAL</span></div><div id="observations"></div>
+<div class="sec"><h2>Network policy evidence</h2><span>03 / SUPPLIED</span></div><div id="policies"></div>
+<details id="format"><summary>How to add a network owner’s records</summary>
+<p>Use only authorized, reviewed evidence. Enter a site alias and authorization reference, then use the worksheet below. Replace the example codes with short internal references. Do not include names, IPs, credentials or raw configuration files.</p>
+<p>Use one row per control and scope. For example, use a zone alias such as GUEST or VLAN20. Answer yes, no or unknown. Include a reference and UTC review date for each yes or no. Unknown and records over 90 days old stay unverified. That is a local freshness rule. Attach the completed CSV above. Attaching another sheet replaces the current one.</p>
+<div id="guide"></div>
+<button id="template">Get blank CSV</button><button id="clear">Remove supplied records</button>
+</details>
+<div class="sec"><h2>Method and limits</h2><span>04 / BASIS</span></div>
+<p id="limits">Read-only local operating system data and, when attached, owner-supplied policy records. The Linux collector reads aggregate interface counters for about ten seconds. These cover only this endpoint. Listeners are local bindings. No reachability tests, independent enforcement tests, device discovery, packet capture or exploitation took place. Results apply only to the named endpoint and supplied records at the stated time.</p>
+<p id="method">Reference points include NIST SP 800-115 for scope and reporting, CIS Controls v8.1 for control topics and OWASP WSTG for evidence and retests. These mappings do not certify compliance. Confirm every action with the responsible team before a change. A comparison indicates a change in recorded status only.</p>
+<div class="buttons"><button id="save">Save evidence JSON</button><button id="csv">Export actions CSV</button><button id="again">Print / Save PDF</button></div>
+<p class="fine">CONFIDENTIAL &nbsp; / &nbsp; Save exports securely. Files are unencrypted. Attached records and edits stay in this tab until exported. Use Assessment Desk to assign and track reviewed actions.</p></section>
+<footer><b>HOLLY</b><span id="foot"></span></footer>
+</main><script>__JS__</script></body></html>

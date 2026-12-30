@@ -1,0 +1,9 @@
+@media screen{
+ #brief,#look{margin:10px 6px 0 0;color:#aeffef;border:1px solid #368e90;background:#082d3f;padding:7px 12px;min-height:35px;font-size:13px}
+ #look{color:#d0c5ff;border-color:#635a97;background:#181c3d}
+ .speaking #brief{box-shadow:0 0 22px #00ffe04a;color:white}
+ .speaking .portrait{filter:brightness(1.12)}
+ #shafts{position:absolute;inset:0;z-index:2;width:100%;height:100%;mix-blend-mode:screen;mask-image:linear-gradient(90deg,transparent,#000 28%)}
+}
+.hero h1,#sign,article,.row{overflow-wrap:anywhere}
+@media print{#brief,#look,#shafts{display:none!important}}

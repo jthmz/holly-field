@@ -1,0 +1,20 @@
+{
+ "fw": "The application firewall reports it's off. Check the approved policy before changing it.",
+ "time": "The operating system couldn't confirm clock synchronization.",
+ "dns": "I couldn't find a resolver entry. Check the approved network settings.",
+ "ip": "I couldn't confirm a usable network address.",
+ "route": "I didn't see a default route in the main table. Check for custom routing.",
+ "tcp": "Some listeners are bound beyond this device's local loopback. I've flagged them for review. External access hasn't been tested.",
+ "field": "Your local review is ready. Here are the results.",
+ "policy": "The supplied policy records include items for review.",
+ "empty": "There are no action flags in the available evidence. Coverage limits still apply.",
+ "more": "There are more items to review in the report.",
+ "gap": "Some readings are missing. Check the evidence before drawing conclusions.",
+ "rxerr": "The local adapter counters recorded receive errors. Check whether the pattern continues.",
+ "txerr": "The local adapter counters recorded transmit errors. Check whether the pattern continues.",
+ "drops": "I saw local packet drops during the sample. Let's compare this with a longer observation before drawing conclusions.",
+ "space": "The local log volume has less than ten percent free. Check storage and retention.",
+ "forward": "The endpoint allows I P version four forwarding. Verify whether this is intentional.",
+ "lock": "The screen saver lock is off for this profile. Check the session policy.",
+ "auto": "I couldn't confirm automatic network time was enabled. Check your approved time source."
+}
