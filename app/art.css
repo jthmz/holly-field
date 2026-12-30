@@ -7,3 +7,27 @@
 }
 .hero h1,#sign,article,.row{overflow-wrap:anywhere}
 @media print{#brief,#look,#shafts{display:none!important}}
+
+@media screen{
+#rain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.59;mix-blend-mode:screen}
+#skip{font-size:13px;min-height:35px;padding:7px 12px}
+#deck:not([hidden]){display:grid;grid-template-columns:1.2fr 1fr 1.18fr;gap:10px;margin:14px 0;color:#bad7df;font:13px/1.55 var(--mono)}
+.cell{border:1px solid #205056;background:linear-gradient(145deg,#081f26,#040e17);padding:14px;min-width:0;border-radius:10px;overflow-wrap:anywhere}
+.cell>strong{display:block;font:700 11px var(--mono);color:#73ffd6;letter-spacing:1px;border-bottom:1px solid #23535a;padding-bottom:11px;margin-bottom:10px}
+.cell:first-child,.cell:nth-child(3){grid-row:span 2}
+#eventList{overflow-y:auto;max-height:345px;scrollbar-color:#247775 #091820}
+#deck button{font:12px var(--mono);text-align:left;background:transparent;border:none;min-height:28px;padding:7px 5px;color:var(--hue);border-radius:3px}
+#eventList button{display:grid;width:100%;grid-template-columns:47px 1fr auto;gap:4px}
+#eventList time{color:#8fb2bc}
+#eventList span{color:#ddf5f7}
+#deck button:hover,#deck button[aria-pressed=true]{background:#163848;box-shadow:inset 2px 0 var(--hue)}
+.d-observed{--hue:#51f5bd}.d-review{--hue:#ffc175}.d-unknown{--hue:#c8abff}
+#packs span{display:flex;gap:4px;margin:4px 0 9px}
+#packs i{height:5px;flex:1;background:var(--hue);box-shadow:0 0 8px color-mix(in srgb,var(--hue) 30%,transparent)}
+#explain{border-top:1px dashed #33777c;margin-top:12px;padding-top:16px}
+.cell p{font:14px/1.5 var(--sans);color:#e1f4f6;margin:10px 0}
+#hot button{display:block;width:100%}
+@media(max-width:860px){#deck:not([hidden]){grid-template-columns:1fr 1fr}.cell:nth-child(3){grid-row:auto}header{flex-wrap:wrap}}
+@media(max-width:610px){#deck:not([hidden]){grid-template-columns:1fr}.cell:nth-child(3){order:-1}#motion{font-size:12px}#rain{opacity:.35}}
+}
+@media print{#rain,#deck .cell:not(:last-child),#deck strong{display:none}#deck{font-size:9pt}}

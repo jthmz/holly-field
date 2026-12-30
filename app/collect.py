@@ -1,7 +1,7 @@
 """Holly Field. Local, unprivileged observations. No targets, packets or credentials."""
 import concurrent.futures, datetime, hashlib, ipaddress, json, os, platform, re, secrets, shutil, subprocess, sys, time
 from pathlib import Path
-VERSION="1.1.0"
+VERSION="1.2.0"
 PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 def utc():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")

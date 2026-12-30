@@ -76,16 +76,68 @@ def sample_link(emit,seconds=10):
             obs("rxerr",source,f"{e} receive errors recorded during the sample.","review" if e else "observed"),
             obs("txerr",source,f"{f} transmit errors recorded during the sample.","review" if f else "observed"),
             obs("drops",source,f"{g} inbound and {h} outbound drops. Counters alone cannot identify cause.","review" if g+h else "observed")]
+
+def inventory(path='/var/lib/dpkg/status'):
+    """Local packaging hygiene. Never retain identities in the output."""
+    fields=('Package','Architecture','Version','Maintainer')
+    absent=dict.fromkeys(fields,0)
+    seen=set()
+    total=incomplete=duplicates=partial=invalid=0
+    def blocks(f):
+        row={}
+        for line in f:
+            if not line.strip():
+                if row:yield row
+                row={}
+            elif not line[0].isspace():
+                key,_,value=line.partition(':')
+                if key in fields or key=='Status':row[key]=value.strip()
+        if row:yield row
+    try:
+        with open(path,encoding='utf8',errors='replace') as f:
+            for row in blocks(f):
+                status=row.get('Status','').split()
+                if len(status)!=3:
+                    invalid+=1
+                    continue
+                if status[2] in ('not-installed','config-files'):continue
+                if status[1:]!=['ok','installed']:
+                    partial+=1
+                    continue
+                total+=1
+                missing=[k for k in fields if not row.get(k)]
+                for k in missing:absent[k]+=1
+                incomplete+=bool(missing)
+                if row.get('Package') and row.get('Architecture'):
+                    key=(row['Package'],row['Architecture'])
+                    duplicates+=key in seen
+                    seen.add(key)
+    except OSError:return None
+    if not total+partial+invalid:return None
+    return dict(total=total,missing=absent,incomplete=incomplete,duplicates=duplicates,partial=partial,invalid=invalid)
+
 def gather(emit):
     t=time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        link=pool.submit(sample_link,emit)
-        report=collect(emit)
+    samples=[]
+    def publish(r):
+        r['ms']=round((time.monotonic()-t)*1000)
+        if r['id']=='sample':samples.append(r)
+        emit(r)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        link=pool.submit(sample_link,publish)
+        packages=pool.submit(inventory)
+        report=collect(publish)
+        stats=report['inventory']=packages.result()
+        message='Package data unavailable'
+        if stats is not None:
+            message=f"{stats['total']:,} installed  /  {stats['incomplete']} incomplete  /  {stats['partial']} unsettled"
+        publish(obs('inventory','dpkg',message))
         for k,fn in [('auto',automatic),('audit',audit),('space',quota),('mac',module),('lock',lock),('patch',update),('forward',forwarding),('journal',journal)]:
             try:r=fn()
             except Exception:r=unknown(k,'local tool')
-            emit(r);report['rows'].append(r)
-        for r in link.result():report['rows'].append(r);emit(r)
+            publish(r);report['rows'].append(r)
+        for r in link.result():report['rows'].append(r);publish(r)
+    report['samples']=samples
     report['elapsed']=round((time.monotonic()-t)*1000)
     import datetime as dt
     report['finished']=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')

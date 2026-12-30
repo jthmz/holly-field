@@ -59,7 +59,7 @@ def _holly_field_window(events, done, start):
     display = Gdk.Display.get_default()
     monitor = display.get_primary_monitor() or display.get_monitor(0)
     area = monitor.get_workarea()
-    ratio = min(1.0, (area.width - 24) / width, (area.height - 56) / height)
+    ratio = min(1.65, (area.width - 24) / width, (area.height - 56) / height)
     win = Gtk.Window(title="Holly Field   /   Local endpoint review")
     win.set_position(Gtk.WindowPosition.CENTER)
     win.set_default_size(int(width * ratio), int(height * ratio))
@@ -104,7 +104,7 @@ def _holly_field_window(events, done, start):
     colors = {"observed": mint, "review": amber, "unknown": violet}
     labels = {"observed": "Observed", "review": "Review", "unknown": "Unverified"}
     counts = dict.fromkeys(colors, 0)
-    checks, samples = [], []
+    checks, samples, ledger = [], [], []
     pulse = [None, cyan]
     overlay = Gtk.Overlay()
     overlay.set_size_request(int(width * ratio), int(height * ratio))
@@ -370,39 +370,34 @@ def _holly_field_window(events, done, start):
                 a = tau*j/12
                 ray(x+184+math.cos(a)*32, 127+math.sin(a)*32,
                     x+184+math.cos(a)*35, 127+math.sin(a)*35, col, .5)
-        panel(421, 196, 731, 408, "#0b1c28")
-        text(444, 231, "Evidence stream", 19, white, True)
-        text(1129, 230, str(total)+" CHECKS RECEIVED", 12, cyan, True, True, right=True)
-        ray(444, 249, 1128, 249, "#284656")
-        # Rotate real, timestamped evidence pages while counters are still arriving.
-        pages = max(1, (len(checks) + 3) // 4)
-        first = (int(elapsed / 2.4) % pages) * 4 if move else 0
-        feed = checks[::-1][first:first+4]
-        if not feed:
-            text(444, 299, "Waiting for local evidence…", 17, muted)
-        for i, (at, source, note, state) in enumerate(feed):
-            y = 250 + i*78
-            col = colors[state]
-            if not i:
-                rect(423, y, 727, 77, col, .045)
-                rect(422, y, 3, 77, col, .94)
-            text(444, y+21, "{:05.1f}s".format(at), 12, muted, False, True)
-            text(522, y+21, source, 14, white, True, False, 452)
-            text(1128, y+21, labels[state].upper(), 12, col, True, True, right=True)
-            c.select_font_face("DejaVu Sans")
-            c.set_font_size(14)
-            if c.text_extents(note)[4] > 674:
-                first = ""
-                for word in note.split():
-                    if c.text_extents((first+" "+word).strip())[4] > 674:
-                        break
-                    first = (first+" "+word).strip()
-                text(444, y+43, first, 14, "#bed6e4", limit=674)
-                text(444, y+62, note[len(first):].strip(), 14, "#bed6e4", limit=674)
-            else:
-                text(444, y+49, note, 14, "#bed6e4", limit=674)
-            ray(444, y+77, 1128, y+77, "#203849")
-        text(444, 588, "Evidence page %d of %d   /   The report opens when sampling ends." % (first // 4 + 1, pages), 13, muted)
+        # Two event streams and a separate package ledger. Rain is decorative.
+        for j in range(12):
+            x=39+14*j if j<6 else 310+14*(j-6)
+            y=147+(t*(59+j*3)+83*j)%290
+            for i in range(6):
+                text(x,y-i*13,"0123456789ABCDEF"[(j*7+i+int(t*5))%16],11,mint if not i else "#23796d",mono=True)
+        panel(421,193,731,214,"#06191d","#255653")
+        text(441,221,"> ENDPOINT   /   EVENT LOG",14,mint,True,True)
+        text(1132,221,str(total)+" / 21 RETURNED",13,cyan,True,True,right=True)
+        pages=max(1,(len(checks)+5)//6)
+        first=(int(t/2.2)%pages)*6 if move else max(0,len(checks)-6)
+        for i,(at,source,note,state) in enumerate(checks[first:first+6]):
+            y=250+i*27
+            text(441,y,"+%05.2f"%at,13,muted,mono=True)
+            text(505,y,source,13,colors[state],True,True,135)
+            text(650,y,note,14,white,limit=477)
+        panel(421,419,349,185,"#0b1c28")
+        panel(783,419,369,185,"#101928")
+        text(441,446,"> PACKAGES   /   DPKG",13,cyan,True,True)
+        text(803,446,"> REVIEW & EVIDENCE GAPS",13,amber,True,True)
+        for i,line in enumerate(ledger[-1][2].split("  /  ") if ledger else ["Reading metadata"]):
+            text(441,478+i*28,line,17,white,True,True,304)
+        text(441,582,"Local data   /   No changes",13,muted,mono=True)
+        flags=[r for r in checks if r[3]!="observed"]
+        if not flags:text(803,480,"No flags received yet",14,muted)
+        for i,(_,source,note,state) in enumerate(flags[-5:]):
+            text(803,477+i*26,source,13,colors[state],True,True,102)
+            text(912,477+i*26,note,13,white,limit=220)
         return True
 
     canvas = None
@@ -438,7 +433,9 @@ def _holly_field_window(events, done, start):
                 source = " ".join(str(row.get("source", "")).split())[:72]
                 note = " ".join(str(row.get("note", "")).split())[:360]
                 event = (at, source, note, state)
-                if row.get("id") == "sample":
+                if row.get("id") == "inventory":
+                    ledger.append(event)
+                elif row.get("id") == "sample":
                     samples.append(event)
                 else:
                     checks.append(event)

@@ -51,7 +51,47 @@ Object.assign(questions,{
  loggingplan:'Does a current audit logging policy identify owners and retention?',
  recoveryplan:'Is there a current documented recovery plan?'
 });
-function topic(cis){return cis==='Context'?'Link context':'CIS '+cis}
+controls.assets=["Asset ownership", "Owner review", "Operations team", "Unconfirmed asset ownership limits assurance for this scope.", "Reconcile asset records with department owners."];
+questions.assets="Does each managed asset have a current owner?";
+controls.retire=["Retired devices", "Owner review", "Operations team", "Unconfirmed retired devices limits assurance for this scope.", "Check the retirement register and disposal receipts."];
+questions.retire="Is disposal evidence retained for retired equipment?";
+controls.software=["Software inventory", "Owner review", "Endpoint team", "Unconfirmed software inventory limits assurance for this scope.", "Compare the signed register and the latest inventory summary."];
+questions.software="Is the application register reconciled with approved software?";
+controls.exceptions=["Policy exceptions", "Owner review", "Security team", "Unconfirmed policy exceptions limits assurance for this scope.", "Review exception approvals and expiry dates."];
+questions.exceptions="Do approved exceptions have expiration dates and owners?";
+controls.changes=["Change approval", "Owner review", "Operations team", "Unconfirmed change approval limits assurance for this scope.", "Confirm change tickets identify a recovery path."];
+questions.changes="Do recent changes include rollback instructions?";
+controls.privilege=["Privileged access", "Owner review", "Identity team", "Unconfirmed privileged access limits assurance for this scope.", "Request a dated entitlement review."];
+questions.privilege="Are privileged assignments periodically reviewed?";
+controls.serviceids=["Service accounts", "Owner review", "Identity team", "Unconfirmed service accounts limits assurance for this scope.", "Match service identities to current owners."];
+questions.serviceids="Are service accounts assigned accountable owners?";
+controls.vendor=["Vendor access", "Owner review", "Identity team", "Unconfirmed vendor access limits assurance for this scope.", "Reconcile contracts with approved access windows."];
+questions.vendor="Does vendor access have a documented end date?";
+controls.enrollment=["Device enrollment", "Owner review", "Endpoint team", "Unconfirmed device enrollment limits assurance for this scope.", "Review enrollment policy and exception coverage."];
+questions.enrollment="Is device enrollment required by policy?";
+controls.encryption=["Storage protection", "Owner review", "Endpoint team", "Unconfirmed storage protection limits assurance for this scope.", "Compare management summaries with encryption requirements."];
+questions.encryption="Is encryption status recorded for managed devices?";
+controls.keys=["Recovery custody", "Owner review", "Security team", "Unconfirmed recovery custody limits assurance for this scope.", "Verify the custody record without collecting secrets."];
+questions.keys="Is custody of recovery material documented?";
+controls.restore=["Restore exercise", "Owner review", "Operations team", "Unconfirmed restore exercise limits assurance for this scope.", "Request a restore exercise outcome and outstanding actions."];
+questions.restore="Is there a dated successful restore exercise?";
+controls.retention=["Retention schedule", "Owner review", "Security team", "Unconfirmed retention schedule limits assurance for this scope.", "Review retention schedules against policy."];
+questions.retention="Are audit retention periods defined and reviewed?";
+controls.alerts=["Alert routing", "Owner review", "Security team", "Unconfirmed alert routing limits assurance for this scope.", "Request a dated notification receipt."];
+questions.alerts="Has alert delivery to the on-call team been confirmed?";
+controls.response=["Incident contacts", "Owner review", "Security team", "Unconfirmed incident contacts limits assurance for this scope.", "Review the approved escalation roster."];
+questions.response="Are incident contacts and escalation roles current?";
+controls.exercise=["Response rehearsal", "Owner review", "Security team", "Unconfirmed response rehearsal limits assurance for this scope.", "Review exercise outcomes and action owners."];
+questions.exercise="Has a response exercise been documented?";
+controls.zones=["Zone ownership", "Owner review", "Network team", "Unconfirmed zone ownership limits assurance for this scope.", "Reconcile the approved zone register with current owners."];
+questions.zones="Do network zones have designated accountable owners?";
+controls.rules=["Policy recertification", "Owner review", "Network team", "Unconfirmed policy recertification limits assurance for this scope.", "Check dated approvals for policy exceptions."];
+questions.rules="Do inter-zone policy exceptions have current approval?";
+controls.remoteplan=["Remote access review", "Owner review", "Network team", "Unconfirmed remote access review limits assurance for this scope.", "Review an approved disconnect test record."];
+questions.remoteplan="Is remote access termination documented and tested?";
+controls.continuity=["Continuity planning", "Owner review", "Operations team", "Unconfirmed continuity planning limits assurance for this scope.", "Match agreed objectives to recovery exercise results."];
+questions.continuity="Have business recovery objectives been validated?";
+function topic(cis){if(cis==='Owner review')return cis;return cis==='Context'?'Link context':'CIS '+cis}
 let records=[],previous=null,bound='',lastRows=[];
 const reference=()=>[$('site').value.trim(),$('auth').value.trim()].join('|');
 const alias=/^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,37}$/;
@@ -61,7 +101,7 @@ function validRef(){
 }
 function csvRows(text){
  const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
- if(lines.shift()!==head||!lines.length||lines.length>160)throw Error('Use the blank CSV with 1 to 160 data rows.');
+ if(lines.shift()!==head||!lines.length||lines.length>2000)throw Error('Use the blank CSV with 1 to 2000 data rows.');
  const seen=new Set();
  return lines.map((line,i)=>{
   const fail=()=>{throw Error('Check row '+(i+2)+'. Use a unique control and scope, an answer, a reference and YYYY-MM-DD. No free text or extra columns.')};
@@ -97,19 +137,21 @@ function render(){
  const covered=new Set(records.map(x=>x.id));
  const missing=Object.keys(questions).filter(x=>!covered.has(x));
  const all=lastRows=[...run.rows,...records],active=all.filter(r=>r.state==='review'),gaps=all.filter(x=>['unknown','stale'].includes(x.state)).length;
- const before=previous?Array.from(previous.keys()).filter(k=>!all.some(x=>keyOf(x)===k)).length:0;
+ policyMap();
+ const currentKeys=new Set(all.map(keyOf));
+ const before=previous?Array.from(previous.keys()).filter(k=>!currentKeys.has(k)).length:0;
  const unavailable=run.rows.filter(x=>x.state==='unknown').length;
  $('scope').textContent='CONFIDENTIAL   /   '+(run.platform==='Worksheet'?'OWNER RECORDS':pc.toUpperCase()+' ENDPOINT')+'   /   '+run.run;
- $('heading').textContent=site|| (run.platform==='Worksheet'?'Network policy review':pc+' field review');
+ $('heading').textContent=site|| (run.platform==='Worksheet'?'Network policy review':pc+(run.receipt?' run receipt':' field review'));
  $('sign').textContent=(auth&&site?'Authorization reference '+auth+' supplied by the operator. Verify scope before delivery.':'Internal draft. No client authorization reference recorded.')+(previous?' Compared with '+previous.run+'. '+before+' earlier records absent, with no closure inferred.':'');
  $('summary').textContent=(active.length?active.length+' item'+(active.length===1?' needs':'s need')+' review. Start with '+controls[active[0].id][0].toLowerCase().replace('tcp','TCP').replace('ipv4','IPv4').replace('mfa','MFA')+'.':'No action flags in the available evidence.')+' '+(records.length?'Policy records reflect the owner’s assessment.':'Network policy remains unassessed.')+(gaps?' Resolve missing evidence before drawing conclusions.':'');
  $('stamp').textContent=run.finished.replace('T',' ').replace('+00:00',' UTC')+(run.rows.length?'   /   '+run.elapsed+' ms':'');
- $('metrics').innerHTML=[[run.rows.length-unavailable+'/'+run.rows.length,'Local readings'],[active.length,'Review items'],[gaps,'Evidence gaps'],[covered.size+'/'+Object.keys(questions).length,'Policy topics supplied']].map(([v,l])=>'<div><b>'+v+'</b><span>'+l+'</span></div>').join('');
+ $('metrics').innerHTML=[[run.rows.length,'Completed / '+(run.rows.length-unavailable)+' with evidence'],[active.length,'Review items'],[gaps,'Evidence gaps'],[covered.size+'/'+Object.keys(questions).length,'Policy topics supplied']].map(([v,l])=>'<div><b>'+v+'</b><span>'+l+'</span></div>').join('');
  $('tasks').innerHTML=active.map(x=>{
    const c=controls[x.id];
    return '<article><small>'+esc(keyOf(x))+' / '+topic(c[1])+'</small><h3>'+c[0]+'</h3><p>'+esc(x.note)+'</p><p>'+c[3]+'</p><b>'+c[2]+'</b><p>'+c[4]+'</p></article>'
  }).join('')||'<p>No current review flags. Check the unassessed areas below.</p>';
- $('bounds').textContent='Coverage limits. '+(gaps?gaps+(gaps===1?' reading is':' readings are')+' unavailable or outdated. ':'')+(missing.length?'No records for '+missing.map(id=>controls[id][0].toLowerCase()).join(', ')+'. ':'')+'This is a point-in-time evidence review. It does not establish network security or constitute a penetration test.';
+ $('bounds').textContent='Coverage limits. '+(gaps?gaps+(gaps===1?' reading is':' readings are')+' unavailable or outdated. ':'')+(missing.length?'No records for '+missing.length+' policy topics. See the worksheet for details'+'. ':'')+'This is a point-in-time evidence review. It does not establish network security or constitute a penetration test.';
  $('observations').innerHTML=table(run.rows)||'<p>No endpoint snapshot in this worksheet.</p>';
  $('policies').innerHTML=table(records)||'<p>No owner records attached. Segmentation, management access, admin MFA, diagrams, audit logging and backups remain unverified.</p>';
  $('foot').textContent='FIELD '+run.version+' / '+run.run;
@@ -128,14 +170,14 @@ async function load(input,isCSV){
  const file=input.files[0];input.value='';if(!file)return;
  try{
   const ref=validRef();
-  if(file.size>130000)throw Error('File too large. Choose the Holly export or worksheet.');
+  if(file.size>2400000)throw Error('File too large. Choose the Holly export or worksheet.');
   const t=await file.text();
   if(ref!==validRef())throw Error('Site changed. Select the file again.');
   if(isCSV){
    const rows=csvRows(t);records=rows;msg('Loaded '+rows.length+' owner records. Clear them before changing site.');
   }else{
    let old;try{old=JSON.parse(t)}catch(e){throw Error('Choose a prior Holly evidence JSON file.')}
-   if(old?.schema!=='holly-field/1'||old.reference!==ref||old.platform!==run.platform||!Array.isArray(old.rows)||old.rows.length>190||!(/^[A-Z0-9]{10}$/.test(old.run))||old.run===run.run||!(Date.parse(old.finished)<Date.parse(run.finished)))throw Error('Choose an earlier run for the same site, authorization and platform.');
+   if(old?.schema!=='holly-field/1'||old.reference!==ref||old.platform!==run.platform||!Array.isArray(old.rows)||old.rows.length>2021||!(/^[A-Z0-9]{10}$/.test(old.run))||old.run===run.run||!(Date.parse(old.finished)<Date.parse(run.finished)))throw Error('Choose an earlier run for the same site, authorization and platform.');
    const m=new Map();
    for(const row of old.rows){
     if(!row||typeof row.id!=='string'||!Object.hasOwn(controls,row.id)||!Object.hasOwn(labels,row.state)||typeof row.state!=='string'||typeof keyOf(row)!=='string'||keyOf(row).split('@')[0]!==row.id||m.has(keyOf(row)))throw Error('Invalid comparison records.');
@@ -158,3 +200,6 @@ $('csv').onclick=()=>{
  save('actions.csv','text/csv','title,severity,status,area,evidence,impact,fix,owner,due,retest\r\n'+lines.join('\r\n'))
 };
 render();
+
+deck();
+if(run.receipt)$('limits').textContent='Outcome receipt only. The original private report and raw measurement details remain on the endpoint. No live testing is taking place here.';

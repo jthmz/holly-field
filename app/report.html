@@ -3,13 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Holly / Field report</title><style>__CSS__</style></head>
 <body><main>
-<header><div class="brand"><img alt="" src="__ICON__"><strong>HOLLY</strong><em>FIELD REPORT</em></div><span class="live">LOCAL ONLY</span><button id="print">Print / Save PDF</button></header>
+<header><div class="brand"><img alt="" src="__ICON__"><strong>HOLLY</strong><em>FIELD REPORT</em></div><span class="live">LOCAL ONLY</span><button id="print">Print / Save PDF</button><button id="motion">Start rain</button></header>
 <section class="hero">
 <div><div class="kicker" id="scope">ENDPOINT OBSERVATIONS</div><h1 id="heading">Field review</h1>
-<p id="summary"></p><p id="stamp"></p></div><div class="portrait"><img src="__FACE__" alt=""><i></i></div>
+<p id="summary"></p><p id="stamp"></p><button id="skip">Review queue</button></div><canvas id="rain" width="1120" height="300" aria-hidden="true"></canvas><div class="portrait"><img src="__FACE__" alt=""><i></i></div>
 </section>
 <div class="meter" id="metrics"></div>
-<div class="tools">
+<div id="deck"></div><div class="tools">
 <label>Site or asset alias<input maxlength="38" id="site" autocomplete="off" placeholder="Local endpoint"></label>
 <label>Authorization reference<input maxlength="38" id="auth" autocomplete="off" placeholder="For a client review"></label>
 <button id="add">Attach network CSV</button><button id="prev">Compare prior run</button>
@@ -20,7 +20,7 @@
 <section id="actions"><div class="sec"><h2>Review queue</h2><span>01 / REMEDIATION</span></div><div id="tasks"></div></section>
 <div id="bounds"></div>
 <section class="page"><div class="sec"><h2>Endpoint evidence</h2><span>02 / LOCAL</span></div><div id="observations"></div>
-<div class="sec"><h2>Network policy evidence</h2><span>03 / SUPPLIED</span></div><div id="policies"></div>
+<div class="sec"><h2>Network policy evidence</h2><span>03 / SUPPLIED</span></div><details id="byScope" hidden></details><div id="policies"></div>
 <details id="format"><summary>How to add a network owner’s records</summary>
 <p>Use only authorized, reviewed evidence. Enter a site alias and authorization reference, then use the worksheet below. Replace the example codes with short internal references. Do not include names, IPs, credentials or raw configuration files.</p>
 <p>Use one row per control and scope. For example, use a zone alias such as GUEST or VLAN20. Answer yes, no or unknown. Include a reference and UTC review date for each yes or no. Unknown and records over 90 days old stay unverified. That is a local freshness rule. Attach the completed CSV above. Attaching another sheet replaces the current one.</p>

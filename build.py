@@ -8,7 +8,7 @@ def build():
     icon=base64.b64encode(b'<!-- Holly Field -->\n'+(ROOT/'assets/mark.svg').read_bytes()).decode()
     images={k:asset(k+'.webp') for k in ('Trace','Dawn','Pulse','Original')}
     voice=json.loads((ROOT/'assets/voice.json').read_text('utf8'))
-    js='\n'.join(read(f+'.js') for f in ('report','holly_player','narrate','holly_light','art'))
+    js='\n'.join(read(f+'.js') for f in ('report','deck','holly_player','narrate','holly_light','art'))
     js=js.replace('__BANK__',json.dumps(voice)).replace('__PORTRAITS__',json.dumps(images))
     assert '</script' not in js.lower()
     css=read('style.css')+'\n'+read('art.css')

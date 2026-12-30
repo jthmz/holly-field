@@ -6,6 +6,10 @@ An offline Linux endpoint review with a live display, spoken findings and a prin
 
 **[Download Holly-Field.run](https://raw.githubusercontent.com/jthmz/holly-field/main/dist/Holly-Field.run)** · [SHA-256 checksum](dist/SHA256SUMS) · [Collector](app/collect.py) · [Evidence rules](app/report.js)
 
+## What changed in 1.2
+
+Open the [20-source design review](COMPARISONS.md). Inspect timestamped results, coverage by group, package metadata totals and gaps. The worksheet now covers 34 owner questions with up to 2,000 rows. The ten-second live display and the saved event list serve different purposes. The saved page never collects new readings.
+
 ## Run on Linux
 
 Use a normal desktop account with Python 3.10 or later and xdg-utils. GTK 3 with PyGObject and Cairo enables the live window. Without those bindings the report still runs. A modern browser with Web Audio and MP3 support plays the voice. WebGL is optional.
@@ -33,7 +37,7 @@ Holly runs on the endpoint you launch it on. It does not discover or test other 
 
 Agree on the scope, written authorization, designated reviewer and data handling before a client engagement. Enter a short site or asset alias and authorization reference. Avoid personal data and raw secrets.
 
-Open **How to add a network owner’s records** to get the CSV template. Use one row per scope and control. The 14 topics include network diagrams, guest separation, administration, identity, logs, configuration and recovery. Use short references to evidence you have already verified with the owner. An example of the format follows.
+Open **How to add a network owner’s records** to get the CSV template. Use one row per scope and control. The 34 topics include network diagrams, guest separation, administration, identity, logs, configuration and recovery. Use short references to evidence you have already verified with the owner. An example of the format follows.
 
 ```csv
 control,scope,answer,evidence,reviewed
