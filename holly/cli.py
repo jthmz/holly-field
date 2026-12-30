@@ -57,6 +57,10 @@ def _add_scope_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--sign-key", default=None, metavar="PEM",
                    help="Private key (PEM) to detach-sign the report manifest via openssl, "
                         "for chain-of-custody. A SHA-256 manifest + SBOM are always written.")
+    p.add_argument("--baseline", nargs="?", const="", default=None, metavar="DIR",
+                   help="Compare this run against the previous baseline for the same "
+                        "authorization reference and record a new one. Optional DIR for the "
+                        "baseline store (default: alongside the reports).")
 
 
 def _scope_from_args(a) -> Scope:
@@ -156,9 +160,12 @@ def cmd_scan(a) -> int:
         deck_httpd = _attach_deck(run, a)
 
     try:
+        bl = getattr(a, "baseline", None)
+        baseline_dir = (a.out if bl == "" else bl) if bl is not None else None
         run_assessment(run=run, profile=profile, port_list=port_list,
                        out_dir=Path(a.out), write_report=True,
-                       sign_key=getattr(a, "sign_key", None))
+                       sign_key=getattr(a, "sign_key", None),
+                       baseline_dir=baseline_dir)
     except KeyboardInterrupt:
         run.cancelled.set()
         print(f"\n{WARN}Interrupted — finishing in-flight work.{RESET}")

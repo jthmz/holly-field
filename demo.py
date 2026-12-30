@@ -72,7 +72,10 @@ def _fake_redis(stop: threading.Event) -> None:
 
 
 def _port_free(port: int) -> bool:
+    # Use the same SO_REUSEADDR the real listeners use, so a harmless TIME_WAIT
+    # socket left by a previous run doesn't make this falsely report "busy".
     s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(("127.0.0.1", port))
         return True

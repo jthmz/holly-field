@@ -24,7 +24,8 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
                    profile: Profile = NORMAL, port_list: list[int] | None = None,
                    bus=None, out_dir: Path | None = None, write_report: bool = True,
                    capture_seconds: int = capmod.DEFAULT_SECONDS,
-                   sign_key: str | None = None) -> Run:
+                   sign_key: str | None = None,
+                   baseline_dir: str | None = None) -> Run:
     """Execute a full assessment and return the completed :class:`Run`.
 
     Pass ``run`` to drive an already-created Run (so a live console can share its
@@ -78,6 +79,13 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
         run.bus.emit("done", stage="run", level="good",
                      message=f"Run {run.run_id} complete", elapsed=round(elapsed, 1),
                      counts=c)
+
+    # Baseline comparison (opt-in). Runs after the scan is finished but before
+    # the report, so the change findings it emits are included in the report.
+    if baseline_dir and not run.cancelled.is_set():
+        from . import baseline
+        stem = f"holly-{run.started[:10]}-{run.run_id}"
+        _safe(baseline.compare_and_record, run, baseline_dir, out_dir, stem)
 
     if write_report:
         from . import report
