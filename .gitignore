@@ -26,6 +26,8 @@
 
 !/COMPARISONS.md
 !/pyproject.toml
+!/demo.py
+!/HANDOFF.md
 
 !/holly/
 !/holly/*.py
