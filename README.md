@@ -6,6 +6,10 @@ An offline Linux endpoint review with a live display, spoken findings and a prin
 
 **[Download Holly-Field.run](https://raw.githubusercontent.com/jthmz/holly-field/main/dist/Holly-Field.run)** · [SHA-256 checksum](dist/SHA256SUMS) · [Collector](app/collect.py) · [Evidence rules](app/report.js)
 
+## Taking over the project
+
+Start with the [maintainer handoff](HANDOFF.md) for the architecture, research, field lessons, reproducible demo, test results and open work.
+
 ## What changed in 1.2
 
 Open the [20-source design review](COMPARISONS.md). Inspect timestamped results, coverage by group, package metadata totals and gaps. The worksheet now covers 34 owner questions with up to 2,000 rows. The ten-second live display and the saved event list serve different purposes. The saved page never collects new readings.

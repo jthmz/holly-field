@@ -25,3 +25,5 @@
 !/dist/SHA256SUMS
 
 !/COMPARISONS.md
+!/demo.py
+!/HANDOFF.md
