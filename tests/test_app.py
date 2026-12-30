@@ -29,14 +29,16 @@ class LocalTest(unittest.TestCase):
         self.assertEqual(c.tcp_summary(['127.0.0.1','[::1]','[::ffff:127.0.0.1]'],'ss')['state'],'observed')
         self.assertEqual(c.tcp_summary(['*'],'netstat')['state'],'review')
     def test_build(self):
-        code=build.build();ns={'__name__':'test'}
-        exec(compile(code,'field','exec'),ns)
-        result=ns['render']({'x':'</script><img>'})
-        js=result.split('<script>')[1].split('</script>')[0]
-        self.assertIn(base64.b64encode(hashlib.sha256(js.encode()).digest()).decode(),result)
-        self.assertIn("connect-src 'none'",result)
-        self.assertNotIn('</script><img>',result)
-        self.assertNotIn('__RUN__',result)
-        self.assertEqual(build.package(code).count('\nHOLLY_FIELD_APP\n'),1)
+        # The new build.py packages the Holly Field console into a self-extracting
+        # installer. Validate the bundle is complete and the script is well formed.
+        import io,tarfile
+        tgz,script=build.build()
+        self.assertIn(hashlib.sha256(tgz).hexdigest(),script)          # checksum embedded
+        self.assertEqual(script.count('HOLLY_PAYLOAD'),2)               # heredoc open + close
+        self.assertIn('id -u',script)                                   # refuses root
+        names=tarfile.open(fileobj=io.BytesIO(tgz)).getnames()
+        for needed in ('holly-field/holly/cli.py','holly-field/holly/web/deck.html',
+                       'holly-field/holly/signatures/risk.json'):
+            self.assertIn(needed,names)
 
 if __name__=='__main__':unittest.main()

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "holly-field"
+version = "2.0.0"
+description = "Field reconnaissance & authorized network assessment console"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Joe Martin" }]
+keywords = ["network", "reconnaissance", "pentest", "security", "assessment", "nmap"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Information Technology",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+]
+dependencies = []          # stdlib-only core; external tools are optional and auto-detected
+
+[project.scripts]
+holly = "holly.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/jthmz/holly-field"
+
+[tool.setuptools]
+packages = ["holly"]
+
+[tool.setuptools.package-data]
+holly = ["web/*", "signatures/*.json"]

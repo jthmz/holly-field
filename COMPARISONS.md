@@ -1,37 +1,48 @@
-# Holly Field | Design review of 20 defensive products and standards
+# Holly Field — where it sits in the recon tool landscape
 
-This is a documentation comparison. These products were neither installed nor benchmarked. The last column describes the combined behavior of Holly 1.2, including features carried forward from 1.1.
+Holly is not trying to replace `nmap` or a commercial scanner — it **orchestrates** the tools
+you already run and wraps them in a scope gate, a live deck and a clean report. This table maps
+the pattern Holly borrows from each well-known tool to how Holly implements and bounds it.
+These products were not benchmarked here; this is a design comparison.
 
-**Operator workflow** — Confirm scope → run the local profile → inspect the collection timeline → resolve missing readings → attach approved records → compare the previous run → assign actions → retest. Keep the customer report private.
+**Operator workflow** — Confirm authorization → arm the scope → watch discovery fill the map →
+let each host flow through enumerate / fingerprint / assess → review ranked findings → export
+the report → verify with the owner → remediate. Keep the engagement report private.
 
-| # | Published reference | Useful pattern | Implementation and limits |
+| # | Tool / project | Pattern worth borrowing | How Holly implements and bounds it |
 |---|---|---|---|
-| 1 | [Fing Agent](https://www.fing.com/agent/) | A small always-on agent can work independently of an operator's computer.|Holly runs offline on the endpoint. It samples once when launched. No continuous monitoring is implied. |
-| 2 | [Domotz](https://www.domotz.com/integrations/software/productivity-tools/microsoft-teams.php) | Route events into a team workflow.|Named team and handoff instructions per flagged item. Review actions export to CSV. No messages sent. |
-| 3 | [Firewalla](https://help.firewalla.com/hc/en-us/articles/4413440772883-App-Release-1-49-Network-Performance-and-Quality) | Show time-series network quality.|Separate timestamped inbound and outbound rates plus local drop and error changes. This measures only a short local interval. |
-| 4 | [NetAlly LinkRunner](https://www.netally.com/user-guides/linkrunner/Content/B_Testing-Applications/AutoTest/0_Chapter-Title-AutoTest.htm) | Group tasks into a repeatable AutoTest profile.|One desktop launch runs the fixed Linux profile. Unknown outcomes remain in the denominator. |
-| 5 | [RIPE Atlas](https://atlas.ripe.net/docs/getting-started/) | Measurements need a named vantage point.|Run metadata and scope labels separate the endpoint from supplied records. A VPN does not make this a remote site assessment. |
-| 6 | [Prometheus](https://prometheus.io/docs/concepts/metric_types/) | Distinguish cumulative counters from current values.|Subtract successive counters. Mark the sample unknown on interface changes or counter resets. |
-| 7 | [Grafana](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/annotate-visualizations/) | Attach events to time points.|Show elapsed collection time per callback in the recorded event list. Older receipts use sequence numbers only. |
-| 8 | [Zabbix](https://www.zabbix.com/documentation/current/en/manual/config/triggers) | Use explicit conditions to trigger review.|Flag nonzero error and drop deltas. This is a sensitive review rule, not an incident threshold. |
-| 9 | [Checkmk](https://docs.checkmk.com/latest/en/intro_monitor.html) | Allow unknown as a distinct result.|Highlight unavailable measurements separately with owner and next steps. Never convert missing evidence into a pass. |
-| 10 | [Netdata](https://learn.netdata.cloud/docs/alerts-&-notifications/alert-configuration-reference) | Use meaningful alert thresholds.|Flag less than 10% free on the log volume. No sustained-duration alert or universal benchmark is claimed. |
-| 11 | [osquery](https://osquery.readthedocs.io/en/stable/deployment/logging/) | Compare snapshots and changes.|Import a prior same-reference JSON to distinguish changed, new and missing statuses. Verify physical device identity separately. |
-| 12 | [Wazuh](https://documentation.wazuh.com/current/user-manual/capabilities/sec-config-assessment/how-it-works.html) | Tie configuration outcomes to individual requirements.|34 explicit policy questions with answer, evidence reference, review date and scope. These are attestations. |
-| 13 | [OpenSCAP](https://www.open-scap.org/tools/openscap-base/) | Keep human-readable reports and structured output.|Standalone offline HTML and JSON plus CSV actions. No SCAP engine, SCAP content or interoperability claim. |
-| 14 | [CIS-CAT Lite](https://learn.cisecurity.org/cis-cat-lite) | Identify exactly which benchmark was assessed.|Show the profile version and topic references. Additional questions are labeled owner review. No CIS score or certification. |
-| 15 | [Ubuntu Security Guide](https://documentation.ubuntu.com/security/compliance/usg/cis-audit/) | Keep audit separate from remediation.|Read-only collection with remediation guidance. No policy changes or automatic fixes. |
-| 16 | [Microsoft Intune](https://learn.microsoft.com/en-us/intune/intune-service/protect/compliance-policy-monitor) | Let reviewers inspect individual setting results.|Click an event or gap to see evidence, the responsible team and a next step. |
-| 17 | [AWS Config](https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html) | Organize controls into groups.|Four endpoint groups show evidence coverage. Hover over each segment for the specific result. |
-| 18 | [Azure Policy](https://learn.microsoft.com/en-us/azure/governance/policy/how-to/get-compliance-data) | Summarize policy states per scope.|Per-alias counts for reported, review, gaps and unsupplied topics avoid hiding missing evidence under totals. |
-| 19 | [Open Policy Agent](https://www.openpolicyagent.org/docs/management-decision-logs) | Correlate a decision with its record.|Run ID plus control key ties a result to an export. No cryptographic attestation. |
-| 20 | [NIST OSCAL](https://pages.nist.gov/OSCAL/learn/concepts/layer/assessment/assessment-results/) | Separate observations from conclusions.|The review queue separates reported facts, potential impact and remediation. Exports are Holly's own format. |
+| 1 | [Nmap](https://nmap.org/book/man.html) | Discovery, service/version, OS detection as the gold standard. | Holly shells out to `nmap -sn` and `nmap -sV`/`-O`, parses the XML, and uses SYN scans when privileged. It is the primary engine when present. |
+| 2 | [Masscan](https://github.com/robertdavidgraham/masscan) | Asynchronous, rate-limited sweeps over wide ranges. | Intensity profiles set a `--min-rate` floor; Holly's own async connect scanner fills in where masscan is absent. Rate is a host-side throughput dial, not a flood. |
+| 3 | [RustScan](https://github.com/RustScan/RustScan) | Find open ports fast, then hand off to nmap for depth. | Holly does a fast connect pass then enriches with `nmap -sV`; the built-in async scanner mirrors the "fast first, deep second" flow with no extra install. |
+| 4 | [arp-scan](https://github.com/royhills/arp-scan) / [netdiscover](https://github.com/netdiscover-scanner/netdiscover) | Layer-2 discovery yields MAC + vendor, bypassing host firewalls. | Holly runs `arp-scan` and merges the kernel ARP cache, so a host that drops pings is still found with its vendor. |
+| 5 | [Avahi / mDNS](https://avahi.org/) | Devices advertise themselves (printers, NAS, IoT). | `avahi-browse` results feed the host list with hostnames and service types — zero-probe discovery. |
+| 6 | [Fing](https://www.fing.com/) | A friendly map of "what is on my network" for non-experts. | The command deck's live network map and host table give the same at-a-glance inventory, with severity colouring. |
+| 7 | [Angry IP Scanner](https://angryip.org/) | One-click, cross-platform, approachable sweeps. | The browser deck is the one-click front door; arm a scope, hit launch, watch it fill. |
+| 8 | [Nessus](https://www.tenable.com/products/nessus) / [OpenVAS/GVM](https://www.openvas.org/) | Ranked findings with severity, evidence and remediation. | Holly's assessment engine ranks findings by severity with evidence and a recommendation, and exports HTML/JSON/CSV. It flags exposure; it does not run authenticated vuln plugins. |
+| 9 | [Nuclei](https://github.com/projectdiscovery/nuclei) | Template-driven checks for known exposures/misconfigs. | Holly detects `nuclei` and can invoke it per web host; its own catalog (`signatures/risk.json`) covers common exposure classes offline. |
+| 10 | [whatweb](https://github.com/urbanadventurer/WhatWeb) / [Wappalyzer](https://www.wappalyzer.com/) | Identify the web stack behind a port. | HTTP fingerprint captures title/server/powered-by; `whatweb` adds plugin detection when installed. |
+| 11 | [Bjørn](https://github.com/infinition/Bjorn) | A portable box that scans, enumerates and tries default creds on its own network, with a playful live display. | This is Holly's spiritual sibling. Holly brings the same scan→enumerate→default-cred loop and live display to a laptop, behind an explicit authorization gate, with a conservative (not wordlist) credential check. |
+| 12 | [Pwnagotchi](https://pwnagotchi.ai/) / [Flipper Zero](https://flipperzero.one/) | A living, characterful UI makes field work engaging. | The matrix command deck and the "explode into terminals" launch bring that energy to a screen without dedicated hardware. |
+| 13 | [Bettercap](https://www.bettercap.org/) | Modular network recon with a slick web UI. | Holly borrows the module + web-UI shape. It deliberately stops at passive capture and recon — no MITM, no spoofing, no injection. |
+| 14 | [Responder](https://github.com/lgandx/Responder) | Surface LLMNR/NBT-NS/mDNS exposure. | Holly observes and flags these services as exposure; it does **not** poison or answer them. |
+| 15 | [Kismet](https://www.kismetwireless.net/) | Passive observation of the medium. | The gated capture module is passive `tcpdump` only — observe, summarize top talkers, save a pcap. No injection. |
+| 16 | [AutoRecon](https://github.com/Tib3rius/AutoRecon) | Fan enumeration across many hosts in parallel, then collate. | Holly's scheduler runs each host through the full per-host pipeline in parallel, sized to cores and intensity, and collates into one report. |
+| 17 | [Metasploit](https://www.metasploit.com/) | A framework that turns findings into action. | Holly stops at identification and hands off a CSV of findings; it is the recon stage *before* a framework, not an exploit platform. |
+| 18 | [Prometheus](https://prometheus.io/) / [Grafana](https://grafana.com/) | Stream time-stamped events to a live view. | Every stage streams onto an event bus; the deck (SSE), the spawned terminals and the report are all subscribers. |
+| 19 | [NIST SP 800-115](https://csrc.nist.gov/pubs/sp/800/115/final) | Scope, authorization and reporting discipline. | Holly refuses to run without an operator, reference and authorization acknowledgement, and writes an audit trail into every report. |
+| 20 | [OWASP WSTG](https://wstg.owasp.org/latest/18-Reporting/01-Reporting_Structure/) | Separate observation from conclusion; always retest. | The report separates evidence, impact and recommendation, and states its limits plainly. |
 
-## How to interpret a result
+## How to read a result
 
-* **21 local outcomes** on Linux. Report completion and usable evidence separately. The four groups describe measurement coverage. The colors show status. A review flag counts as evidence.
-* **Software records** vary by endpoint. Holly reads the local Debian package status file once. It counts missing package, architecture, version and maintainer fields, duplicate package and architecture pairs, unsettled and malformed states. Removed packages with only old configuration are excluded. No package names or versions leave the collector. A complete record does not imply a current or safe package.
-* **34 policy questions, up to 2,000 supplied records**. For example, 30 scopes with 34 documented answers yield 1,020 records across 34 topics. The software does not generate those answers. Duplicate scope and topic pairs are rejected. Missing, stale and unsupplied topics require human judgment about applicability. No supplied records means no policy assessment.
-* **Handoff**. Use a stable site alias and authorization reference. Export evidence JSON to compare later. Keep large attachments private and review file sizes before importing to other tools. Evidence gaps appear in the report. The actions CSV covers review flags only.
+- **Findings are identification, not proof.** A flagged version matches a known advisory; confirm
+  the exact build and patch level before you act. A "data store reachable" finding means the port
+  is open to the segment, not that it is unauthenticated — verify.
+- **Discovery is best-effort.** A host that answers nothing may still be present; absence on the
+  map is not proof of absence on the wire.
+- **Scope is the boundary.** Anything outside the authorized networks is never touched, and the
+  report records exactly what was in scope and who authorized it.
+- **The gated modules are logged.** Every default-credential attempt and every capture is written
+  to the audit trail with a timestamp.
 
-A field review cannot establish external reachability, independent control enforcement or exploitability. It is not a penetration test or a compliance certification.
+A field assessment cannot establish exploitability, independent control enforcement, or
+compliance. It is a reconnaissance and posture review — the start of the work, not the end.

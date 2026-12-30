@@ -1,0 +1,153 @@
+"""The orchestrator — one run, fanned across every core.
+
+Discovery first, then each live host flows through enumerate → fingerprint →
+assess → (optional) credential checks, with hosts processed in parallel sized to
+the intensity profile and the machine. Passive capture, when enabled, runs
+alongside. Everything streams onto the run's event bus for the deck, the
+terminals and the report.
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import threading
+import time
+from pathlib import Path
+
+from . import assess, capture as capmod, credentials, discover, fingerprint, services
+from . import ports as portcat
+from .model import Finding, Run
+from .profile import NORMAL, Profile
+from .scope import Scope
+
+
+def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
+                   profile: Profile = NORMAL, port_list: list[int] | None = None,
+                   bus=None, out_dir: Path | None = None, write_report: bool = True,
+                   capture_seconds: int = capmod.DEFAULT_SECONDS) -> Run:
+    """Execute a full assessment and return the completed :class:`Run`.
+
+    Pass ``run`` to drive an already-created Run (so a live console can share its
+    event bus); otherwise a fresh Run is created from ``scope``.
+    """
+    if run is None:
+        if scope is None:
+            raise ValueError("run_assessment needs either a scope or an existing run.")
+        run = Run(scope, bus=bus)
+    scope = run.scope
+    out_dir = Path(out_dir) if out_dir else default_report_dir()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ports = port_list or list(portcat.TOP_PORTS)
+
+    run.note(f"Holly Field run {run.run_id} starting ({profile.name} intensity, "
+             f"{len(ports)} ports, {scope.size():,} addresses in scope).")
+    for line in scope.audit_header():
+        run.note(line)
+    run.bus.emit("stage", stage="run", level="info",
+                 message=f"Run {run.run_id} started", profile=profile.name,
+                 ports=len(ports), scope=scope.to_dict())
+
+    cap_thread = None
+    if scope.wants("capture"):
+        cap_thread = threading.Thread(
+            target=_safe, args=(capmod.capture, run, out_dir),
+            kwargs={"seconds": capture_seconds}, name="holly-capture", daemon=True)
+        cap_thread.start()
+
+    started = time.monotonic()
+    try:
+        hosts = discover.discover(run, profile)
+        if not hosts:
+            run.note("No live hosts in scope. Nothing further to enumerate.")
+        else:
+            _enumerate_phase(run, [h.ip for h in hosts], ports, profile)
+            _summary_findings(run)
+    finally:
+        if cap_thread is not None:
+            cap_thread.join(timeout=capture_seconds + 10)
+        run.finished = _now()
+        elapsed = time.monotonic() - started
+        c = run.counts()
+        run.note(f"Run complete in {elapsed:.1f}s: {c['hosts']} hosts, "
+                 f"{c['services']} services, {c['findings']} findings.")
+        run.bus.emit("done", stage="run", level="good",
+                     message=f"Run {run.run_id} complete", elapsed=round(elapsed, 1),
+                     counts=c)
+
+    if write_report:
+        from . import report
+        paths = report.write_all(run, out_dir)
+        run.note("Report written: " + ", ".join(str(p) for p in paths.values()))
+        run.bus.emit("report", stage="run", level="good",
+                     message="Report ready", paths={k: str(v) for k, v in paths.items()})
+        run.report_paths = paths  # type: ignore[attr-defined]
+    return run
+
+
+def _enumerate_phase(run: Run, ips: list[str], ports: list[int], profile: Profile) -> None:
+    run.set_stage("enumerate", "running")
+    total = len(ips)
+    done = {"n": 0}
+    lock = threading.Lock()
+    workers = min(profile.scaled_hosts(), max(1, total))
+
+    def per_host(ip: str) -> None:
+        if run.cancelled.is_set():
+            return
+        try:
+            services.enumerate_host(run, ip, ports, profile)
+            if run.scope.wants("fingerprint"):
+                fingerprint.fingerprint_host(run, ip, profile)
+            if run.scope.wants("assess"):
+                assess.assess_host(run, ip)
+            if run.scope.wants("credentials"):
+                credentials.check_host(run, ip, profile)
+        except Exception as exc:  # one bad host must not sink the run
+            run.note(f"Host {ip} raised {type(exc).__name__}: {exc}")
+        finally:
+            with lock:
+                done["n"] += 1
+                n = done["n"]
+            run.bus.emit("progress", stage="enumerate",
+                         message=f"{n}/{total} hosts processed",
+                         done=n, total=total, fraction=round(n / total, 3) if total else 1.0)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers,
+                                               thread_name_prefix="holly-host") as pool:
+        futures = [pool.submit(per_host, ip) for ip in ips]
+        for _ in concurrent.futures.as_completed(futures):
+            if run.cancelled.is_set():
+                break
+    run.set_stage("enumerate", "done")
+    if run.scope.wants("fingerprint"):
+        run.set_stage("fingerprint", "done")
+    if run.scope.wants("assess"):
+        run.set_stage("assess", "done")
+    if run.scope.wants("credentials"):
+        run.set_stage("credentials", "done")
+
+
+def _summary_findings(run: Run) -> None:
+    c = run.counts()
+    high = c.get("sev_critical", 0) + c.get("sev_high", 0)
+    if high:
+        run.add_finding(Finding(
+            "info", "Assessment summary", "", None,
+            f"{c['hosts']} live hosts, {c['services']} services, {high} high/critical findings.",
+            "Prioritize the critical and high findings; verify each before remediation.",
+            category="summary"))
+
+
+def _safe(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except Exception:
+        return None
+
+
+def default_report_dir() -> Path:
+    return Path.home() / ".local" / "share" / "holly-field" / "reports"
+
+
+def _now() -> str:
+    from .model import utc_now
+    return utc_now()

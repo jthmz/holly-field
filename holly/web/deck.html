@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holly Field — Command Deck</title>
+<link rel="icon" href="/static/mark.svg">
+<link rel="stylesheet" href="/static/deck.css">
+</head>
+<body data-token="__TOKEN__" data-version="__VERSION__">
+<canvas id="rain" aria-hidden="true"></canvas>
+
+<!-- ======================= ARM / SCOPE PANEL ======================= -->
+<section id="arm" class="screen">
+  <header class="deck-head">
+    <div class="brand"><img src="/static/mark.svg" alt=""><b>HOLLY</b><span>FIELD</span></div>
+    <div class="tag">FIELD RECONNAISSANCE &amp; AUTHORIZED NETWORK ASSESSMENT</div>
+    <div class="ver">v<span id="ver">2.0</span></div>
+  </header>
+
+  <div class="arm-grid">
+    <form id="arm-form" autocomplete="off">
+      <h2 class="kicker">ENGAGEMENT</h2>
+      <div class="row2">
+        <label>Operator<input id="operator" maxlength="48" placeholder="Your name / handle" required></label>
+        <label>Authorization reference<input id="reference" maxlength="48" placeholder="Engagement / ticket ID" required></label>
+      </div>
+
+      <h2 class="kicker">SCOPE</h2>
+      <label>In-scope targets
+        <textarea id="targets" rows="2" placeholder="auto   192.168.1.0/24   10.0.0.5-40"></textarea>
+      </label>
+      <label class="small">Exclusions (optional)
+        <input id="excludes" placeholder="10.0.0.1  192.168.1.254">
+      </label>
+      <div class="hint" id="localnet-hint"></div>
+
+      <h2 class="kicker">INTENSITY</h2>
+      <div id="intensity" class="segmented" role="radiogroup" aria-label="Intensity"></div>
+      <div class="hint" id="intensity-blurb"></div>
+
+      <h2 class="kicker">MODULES</h2>
+      <div id="modules" class="modules"></div>
+
+      <h2 class="kicker">PORTS</h2>
+      <div class="segmented small" id="portset">
+        <button type="button" data-ports="quick">Quick 26</button>
+        <button type="button" data-ports="top" class="on">Top 120</button>
+        <button type="button" data-ports="all">All 65535</button>
+      </div>
+
+      <label class="consent">
+        <input type="checkbox" id="authorized">
+        <span>I am authorized to test the targets above. Holly will refuse public ranges and
+        log every action to the audit trail.</span>
+      </label>
+      <div class="consent gated" id="public-wrap" hidden>
+        <input type="checkbox" id="allow_public">
+        <span>Scope includes public ranges — I hold written authorization for them.</span>
+      </div>
+
+      <div class="launch-row">
+        <button type="submit" id="launch" class="launch">◢ LAUNCH ASSESSMENT ◣</button>
+        <button type="button" id="terminals-hint" class="ghost" title="How to explode into terminals">⤢ terminals</button>
+      </div>
+      <div id="arm-error" class="error" role="alert"></div>
+    </form>
+
+    <aside class="arsenal">
+      <h2 class="kicker">ARSENAL <span id="priv" class="priv"></span></h2>
+      <ul id="tools" class="tools"></ul>
+      <p class="fine">Holly uses the strongest tool present and falls back to its built-in
+      Python scanner everywhere else. Install <code>nmap</code>, <code>arp-scan</code>,
+      <code>masscan</code>, <code>avahi</code>, <code>whatweb</code>, <code>nuclei</code> for full power.</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ======================= LIVE DECK ======================= -->
+<section id="deck" class="screen" hidden>
+  <header class="deck-head live">
+    <div class="brand"><img src="/static/mark.svg" alt=""><b>HOLLY</b><span>FIELD</span></div>
+    <div class="status">
+      <span class="dot" id="run-dot"></span>
+      <span id="run-state">INITIALIZING</span>
+      <span class="sep">/</span>
+      <span id="run-id">—</span>
+      <span class="sep">/</span>
+      <span id="run-intensity">—</span>
+      <span class="sep">/</span>
+      <span id="clock" class="mono">0.0s</span>
+    </div>
+    <div class="actions">
+      <a id="open-report" class="pill-btn" href="#" hidden>OPEN REPORT</a>
+      <button id="cancel" class="pill-btn danger">CANCEL</button>
+    </div>
+  </header>
+
+  <div class="counters">
+    <div class="counter"><span id="c-hosts">0</span><small>HOSTS</small></div>
+    <div class="counter"><span id="c-services">0</span><small>SERVICES</small></div>
+    <div class="counter"><span id="c-findings">0</span><small>FINDINGS</small></div>
+    <div class="sevchips" id="sevchips"></div>
+    <div class="progress"><i id="progress-bar"></i><em id="progress-text">standing by</em></div>
+  </div>
+
+  <div class="stages" id="stages"></div>
+
+  <div class="deck-grid">
+    <div class="pane map-pane">
+      <div class="pane-head">NETWORK MAP <span id="map-count"></span></div>
+      <canvas id="map"></canvas>
+    </div>
+    <div class="pane stream-pane">
+      <div class="pane-head">LIVE STREAM</div>
+      <div id="stream" class="stream"></div>
+    </div>
+    <div class="pane find-pane">
+      <div class="pane-head">FINDINGS</div>
+      <div id="findings" class="findings"></div>
+    </div>
+  </div>
+
+  <div class="pane table-pane">
+    <div class="pane-head">HOSTS &amp; SERVICES</div>
+    <div id="hosttable" class="hosttable"></div>
+  </div>
+</section>
+
+<script src="/static/deck.js" defer></script>
+</body>
+</html>

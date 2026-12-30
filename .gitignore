@@ -25,3 +25,14 @@
 !/dist/SHA256SUMS
 
 !/COMPARISONS.md
+!/pyproject.toml
+
+!/holly/
+!/holly/*.py
+!/holly/signatures/
+!/holly/signatures/*.json
+!/holly/web/
+!/holly/web/*.html
+!/holly/web/*.css
+!/holly/web/*.js
+!/holly/web/*.svg

@@ -1,73 +1,121 @@
 # Holly Field
 
-An offline Linux endpoint review with a live display, spoken findings and a printable report. Created by Joe Martin.
+**Field reconnaissance & authorized network assessment console.** One command lights up a
+localhost "command deck" and fans real discovery and enumeration across your authorized
+network, using every core, wrapping the tools your distro already ships
+(`nmap`, `arp-scan`, `masscan`, `avahi`, `whatweb`, `nuclei`) with a pure-Python fallback so
+it runs anywhere. Created by Joe Martin.
 
-![Holly Field live review rendered with fictional demo data](assets/preview.png)
+![Holly Field command deck — live network map, stream and findings](assets/preview.png)
 
-**[Download Holly-Field.run](https://raw.githubusercontent.com/jthmz/holly-field/main/dist/Holly-Field.run)** · [SHA-256 checksum](dist/SHA256SUMS) · [Collector](app/collect.py) · [Evidence rules](app/report.js)
+> **Authorized use only.** Holly refuses to touch an address that is not inside a confirmed,
+> authorized scope. It identifies and reports exposure; it is **not** a stress tool, a flooder,
+> or a denial-of-service weapon. "Uses all the machine's power" means it saturates *your
+> laptop's* cores to get through the scope fast — not that it tries to overwhelm the network.
 
-## What changed in 1.2
+## What it does
 
-Open the [20-source design review](COMPARISONS.md). Inspect timestamped results, coverage by group, package metadata totals and gaps. The worksheet now covers 34 owner questions with up to 2,000 rows. The ten-second live display and the saved event list serve different purposes. The saved page never collects new readings.
+- **Discovery** — finds live hosts via the kernel ARP cache, `arp-scan` (layer 2), `nmap -sn`,
+  mDNS/`avahi`, and a privilege-free TCP-liveness sweep. Clipped to scope before any packet.
+- **Enumeration** — port + service/version detection with `nmap -sV`, or a built-in async
+  connect scanner with banner parsing when nmap is absent.
+- **Fingerprint** — HTTP titles/headers, TLS certificate inspection (expiry, self-signed, weak
+  protocol), optional `whatweb` technology detection.
+- **Assessment** — ranks findings: cleartext protocols, network-reachable data stores
+  (Redis/Mongo/Elastic/Docker API…), exposed admin surface (RDP/VNC/SMB…), likely
+  default-credential devices, TLS problems, and version strings that match known advisories.
+  **Identification, not exploitation.**
+- **Default-credential checks** *(gated)* — a conservative "did they leave the default password"
+  check (known vendor-default pairs over FTP and HTTP Basic), rate-limited, bounded, and
+  written to the audit log line by line. Off by default.
+- **Packet capture** *(gated, root)* — a bounded, passive `tcpdump` capture with a top-talker
+  summary and a saved `.pcap`. Off by default.
 
-## Run on Linux
+Every run produces a professional, self-contained **HTML report** plus **JSON** and a **CSV**
+findings hand-off (for [Assessment Desk](https://github.com/jthmz/Assessment-Desk)).
 
-Use a normal desktop account with Python 3.10 or later and xdg-utils. GTK 3 with PyGObject and Cairo enables the live window. Without those bindings the report still runs. A modern browser with Web Audio and MP3 support plays the voice. WebGL is optional.
+## Install
 
-1. Save the [installer](https://raw.githubusercontent.com/jthmz/holly-field/main/dist/Holly-Field.run) as `Holly-Field.run` and the [checksum](https://raw.githubusercontent.com/jthmz/holly-field/main/dist/SHA256SUMS) as `SHA256SUMS` in Downloads. Review the code before use. The build is unsigned. The checksum detects transfer errors and is served from the same repository.
-2. In a terminal, run the following two commands. No sudo is needed.
+Built for Linux (Parrot, Kali, Ubuntu, Debian…). Python 3.10+. No Python dependencies — the
+core is standard library; external scanners are optional and auto-detected.
 
-```sh
-cd ~/Downloads
-sha256sum -c SHA256SUMS && sh ./Holly-Field.run
-```
-
-3. The first review starts immediately. For later runs, open **Holly Field** from the desktop or Applications. Some desktop environments require allowing launch or hide desktop icons. **Hide** closes the live view while the report completes.
-4. Select **Hear Holly** for a local briefing or **Look** to change the portrait. **Print / Save PDF** uses the review layout. Check the preview and turn off browser headers and footers before sharing.
-
-## What is measured
-
-The Linux build attempts 21 observations. The first eight cover the local connection, addressing, routes, resolver entries, time, TCP listener counts, firewall manager state and local logging. Eight more cover time service settings, auditing, log space, application confinement, MATE session lock, APT maintenance scheduling, IPv4 forwarding and persistent journal storage. The other five summarize a roughly ten-second window of local kernel traffic, packet, receive error, transmit error and drop counters.
-
-These are direct operating system readings with important limits. The counters exclude loopback, can double-count tunnel traffic and provide no peer identities. A non-loopback binding cannot establish external reachability. A running firewall manager does not establish an effective rule set. The storage warning at 10% free is a local triage rule. An unavailable command, unsupported setting or unstable sample yields a gap. The graphics illustrate the process and carry no independent evidentiary weight.
-
-Holly runs on the endpoint you launch it on. It does not discover or test other devices, capture packets, attempt credentials, run exploits, or verify segmentation. A report is a limited configuration and evidence review, not a penetration test, certification or security rating.
-
-## Review an authorized network policy worksheet
-
-Agree on the scope, written authorization, designated reviewer and data handling before a client engagement. Enter a short site or asset alias and authorization reference. Avoid personal data and raw secrets.
-
-Open **How to add a network owner’s records** to get the CSV template. Use one row per scope and control. The 34 topics include network diagrams, guest separation, administration, identity, logs, configuration and recovery. Use short references to evidence you have already verified with the owner. An example of the format follows.
-
-```csv
-control,scope,answer,evidence,reviewed
-segmentation,GUEST,unknown,,
-mfa,ADMIN,yes,EXAMPLE-02,2025-01-12
-```
-
-Answers are yes, no or unknown. Supply a date in UTC and a reference for yes or no. Examples older than 90 days are deliberately treated as outdated. This is a project default. Labels distinguish owner-reported answers from local observations. An imported sheet replaces the previous one. Missing topics and unverified records remain visible.
-
-- **Save evidence JSON** keeps the current snapshot and attached evidence references. For comparison, use the same site and authorization reference for the same endpoint on a later run. **Compare prior run** shows changes in recorded state. Confirm the scope manually. An absent record does not mean a fix was verified.
-- **Export actions CSV** exports review flags for [Assessment Desk](https://github.com/jthmz/Assessment-Desk). Rows enter as informational, open and pending human review. Verify impact, assign an owner and document retesting before closing anything.
-- The operating system clock supplies report time. Records are unsigned. Keep the original evidence under your own retention and access policies.
-
-## Data handling and removal
-
-No server, account, telemetry, VPN or cloud model is required. Local evidence and media are embedded in the report. The installer creates `~/.local/share/holly-field/`, a desktop shortcut where supported and `~/.local/share/applications/holly-field.desktop`. Each launch creates a private HTML snapshot under `~/.local/share/holly-field/reports/`. Files are unencrypted. Imported records stay in the browser tab until exported. Keep exports and reports out of Git.
-
-To remove the app, first retain any reports you need. Remove the two Holly Field shortcuts and the dedicated application directory through the file manager. This also removes the saved snapshots in that directory. There are no background services or startup hooks.
-
-## Build and verify
+**Field installer (no pip, no network):**
 
 ```sh
-python3 -B -m unittest discover -s tests -v
-python3 -B build.py
+# download dist/Holly-Field.run, then:
+sh ./Holly-Field.run          # installs to ~/.local, adds the `holly` command + desktop entry
 ```
 
-Python's standard library builds the self-contained installer. Tests use synthetic records. The application includes original generated artwork, locally synthesized [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice clips and their [captions](assets/captions.json). No model weights are required at runtime.
+**Or with pip / pipx:**
 
-## Reporting references
+```sh
+pipx install .                # exposes the `holly` command
+```
 
-- [NIST SP 800-115](https://csrc.nist.gov/pubs/sp/800/115/final) informs scope, evidence collection, analysis and mitigation planning.
-- [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1) supplies reference topics. The identifiers are contextual references only. [CIS Control 18](https://cas.docs.cisecurity.org/en/latest/source/Controls18/) describes a separate penetration testing program.
-- [OWASP WSTG reporting guidance](https://wstg.owasp.org/latest/18-Reporting/01-Reporting_Structure/) informs the executive brief, limitations, evidence and retesting workflow.
+On Parrot/Kali, install the optional firepower once and Holly uses it automatically:
+
+```sh
+sudo apt install nmap arp-scan masscan avahi-utils whatweb   # nuclei via its own installer
+```
+
+## Launch
+
+```sh
+holly deck                    # open the browser command deck; arm your scope in the UI
+holly ignite -t auto -o "$(id -un)" -r ENGAGEMENT-1 --yes -m all   # the full show
+holly scan -t 192.168.1.0/24 -o you -r REF-7 --yes                 # headless, streams to the terminal
+holly tools                   # show what firepower is installed
+```
+
+- `holly deck` — the **web command deck**: live network map that fills in as hosts are found,
+  a streaming event log, severity gauges and a ranked findings feed. Bound to `127.0.0.1` only,
+  gated by a per-session token, strict CSP, no outbound anything.
+- `holly ignite` — opens the deck **and** explodes into real terminal windows, each tailing a
+  live scan stage (discovery, enumeration, findings). `holly scan --terminals N` does the same
+  from the CLI.
+- Run **as root** (or with `CAP_NET_RAW`) and Holly automatically uses SYN scans, OS detection,
+  and the packet-capture module.
+
+### Scope syntax
+
+```
+auto                 the detected local subnet(s)
+192.168.1.0/24       a CIDR
+10.0.0.5             a single host
+10.0.0.5-40          a range (short last-octet form)
+-x 10.0.0.1          exclude an address/range
+```
+
+## Authorization & scope — the contract
+
+Holly will not run without:
+
+1. an **operator name** and an **engagement/authorization reference** (for the audit trail), and
+2. an explicit **authorization acknowledgement** (`--yes`, or the checkbox in the deck).
+
+It **refuses public, internet-routable ranges** unless you add `--allow-public` (and it warns,
+every time). It caps accidental huge scopes. The gated modules (credential checks, capture)
+stay off unless you opt in, run only against in-scope hosts, and log every attempt. Scope
+discipline is both the safety contract and the professional-engagement contract.
+
+## What it is not
+
+Holly is a reconnaissance and posture-assessment console. It does **not** flood or stress a
+network, run denial-of-service traffic, exploit a vulnerability, crack passwords from a
+wordlist, or evade detection. Findings identify exposure and weak configuration; they are not
+proof of exploitability. Verify every finding with the asset owner before acting.
+
+## Build & test
+
+```sh
+python3 -B -m unittest discover -s tests -v    # 47 tests, no network beyond localhost
+python3 -B build.py                            # rebuild dist/Holly-Field.run + SHA256SUMS
+```
+
+## References
+
+- [NIST SP 800-115](https://csrc.nist.gov/pubs/sp/800/115/final) — scope, evidence, analysis, reporting.
+- [OWASP WSTG — Reporting](https://wstg.owasp.org/latest/18-Reporting/01-Reporting_Structure/) — brief, limits, retest.
+- [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1) — control topic references.
+
+See [COMPARISONS.md](COMPARISONS.md) for how Holly relates to the wider recon tool landscape.
