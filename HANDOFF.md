@@ -55,6 +55,7 @@ event bus that feeds the deck, the terminals, and the report simultaneously.
 | `holly/services.py` | Port/service enumeration (`nmap -sV` or Python fallback), banner→service guessing. |
 | `holly/fingerprint.py` | HTTP title/header + TLS certificate enrichment, optional `whatweb`. |
 | `holly/assess.py` + `holly/signatures/risk.json` | Identification-only rules: cleartext protocols, open datastores, admin surfaces, weak TLS, stale-version advisories. |
+| `holly/cve.py` + `holly/signatures/cve_seed.json` | Offline CVE/CPE enrichment. In-memory SQLite seed (always on) + optional on-disk NVD-synced DB (`cve-sync`). Matches service versions to real CVE IDs locally — no version egress. Numeric version bounds via `_vtuple` (mirrors `assess._vtuple`). |
 | `holly/credentials.py` | **GATED.** Conservative default-credential check (FTP, HTTP Basic). Every attempt is audit-logged; only a genuine 2xx counts as acceptance. |
 | `holly/capture.py` | **GATED, root-only.** Bounded passive `tcpdump`; writes a `0600` pcap and a talker summary. |
 | `holly/engine.py` | The orchestrator. `run_assessment()` ties the phases together with a `ThreadPoolExecutor` sized by the intensity profile. |

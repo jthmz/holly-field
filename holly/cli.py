@@ -64,6 +64,10 @@ def _add_scope_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--screenshots", action="store_true",
                    help="Screenshot every in-scope HTTP surface with headless Chrome/Chromium "
                         "and embed thumbnails in the report (needs chrome/chromium installed).")
+    p.add_argument("--cve-db", default=None, metavar="DB",
+                   help="On-disk CVE database (built with `holly cve-sync`) to layer on top "
+                        "of the built-in seed when matching service versions to CVE IDs. "
+                        "The offline seed is always used; this just adds breadth.")
 
 
 def _scope_from_args(a) -> Scope:
@@ -169,6 +173,7 @@ def cmd_scan(a) -> int:
                        out_dir=Path(a.out), write_report=True,
                        sign_key=getattr(a, "sign_key", None),
                        baseline_dir=baseline_dir,
+                       cve_db=getattr(a, "cve_db", None),
                        screenshots=getattr(a, "screenshots", False))
     except KeyboardInterrupt:
         run.cancelled.set()
@@ -193,6 +198,39 @@ def cmd_ignite(a) -> int:
     if not getattr(a, "terminals", 0):
         a.terminals = 4
     return cmd_scan(a)
+
+
+def cmd_cve_sync(a) -> int:
+    """Build/update an on-disk CVE database from an NVD 2.0 JSON feed."""
+    from . import cve
+    print(_banner())
+    db_path = Path(a.db)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if a.feed:
+        feed_path = Path(a.feed)
+        if not feed_path.exists():
+            print(f"{BAD}✗ Feed not found: {feed_path}{RESET}", file=sys.stderr)
+            return 2
+        print(f"{CYAN}Importing{RESET} NVD feed {DIM}{feed_path}{RESET} → {BOLD}{db_path}{RESET}")
+        try:
+            n = cve.sync(db_path, feed_path=feed_path, reset=a.reset)
+        except (OSError, ValueError) as exc:
+            print(f"{BAD}✗ Could not import feed: {exc}{RESET}", file=sys.stderr)
+            return 2
+        conn = cve.open_db(db_path)
+        total = cve.count(conn)
+        conn.close()
+        print(f"{MINT}✓ Wrote {n} records ({total} total in database).{RESET}")
+        return 0
+
+    # No feed given: report what's bundled and how to populate the full DB.
+    seed = cve.load_seed()
+    print(f"{CYAN}Bundled seed{RESET}  {len(seed)} curated CVEs (used automatically, fully offline).")
+    print(f"\n{DIM}To build a full local database, download an NVD 2.0 JSON feed and run:{RESET}")
+    print(f"  holly cve-sync --feed nvdcve.json --db {db_path}")
+    print(f"{DIM}Feeds: https://nvd.nist.gov/developers/vulnerabilities (CVE API 2.0 JSON).{RESET}")
+    return 0
 
 
 # --- helpers ---------------------------------------------------------------
@@ -271,6 +309,16 @@ def build_parser() -> argparse.ArgumentParser:
     ig.add_argument("--port", type=int, default=7272)
     ig.add_argument("--no-open", action="store_true")
     ig.set_defaults(func=cmd_ignite)
+
+    cs = sub.add_parser("cve-sync", help="Build/update the offline CVE database from an NVD feed.")
+    cs.add_argument("--feed", default=None, metavar="JSON",
+                    help="Path to a downloaded NVD 2.0 JSON feed to import. "
+                         "Omit to show the bundled seed and sync instructions.")
+    cs.add_argument("--db", default=str(default_report_dir().parent / "cve.db"), metavar="DB",
+                    help="On-disk database to write/update.")
+    cs.add_argument("--reset", action="store_true",
+                    help="Drop previously synced NVD records before importing.")
+    cs.set_defaults(func=cmd_cve_sync)
 
     sub.add_parser("tools", help="Show detected tooling.").set_defaults(func=cmd_tools)
     sub.add_parser("version", help="Show version.").set_defaults(func=cmd_version)

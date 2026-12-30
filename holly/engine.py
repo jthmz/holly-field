@@ -26,6 +26,7 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
                    capture_seconds: int = capmod.DEFAULT_SECONDS,
                    sign_key: str | None = None,
                    baseline_dir: str | None = None,
+                   cve_db: str | None = None,
                    screenshots: bool = False) -> Run:
     """Execute a full assessment and return the completed :class:`Run`.
 
@@ -68,6 +69,13 @@ def run_assessment(scope: Scope | None = None, *, run: Run | None = None,
             # target list; failures here must not sink the run.
             if scope.wants("fingerprint") and not run.cancelled.is_set():
                 _safe(fingerprint.nuclei_scan, run, profile)
+            # Offline CVE/CPE enrichment: match detected service versions to
+            # known CVE identifiers using the bundled seed (always) plus an
+            # optional on-disk NVD-synced database. No version ever leaves the
+            # host — the lookup is entirely local.
+            if scope.wants("fingerprint") and not run.cancelled.is_set():
+                from . import cve
+                _safe(cve.enrich, run, db_path=cve_db)
             # Web screenshotting (opt-in; no-op without a Chrome/Chromium binary).
             if screenshots and not run.cancelled.is_set():
                 from . import screenshots as shots

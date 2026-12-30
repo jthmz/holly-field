@@ -29,6 +29,10 @@ it runs anywhere. Created by Joe Martin.
   (Redis/Mongo/Elastic/Docker API…), exposed admin surface (RDP/VNC/SMB…), likely
   default-credential devices, TLS problems, and version strings that match known advisories.
   **Identification, not exploitation.**
+- **Offline CVE enrichment** — matches detected service versions to real CVE identifiers from a
+  bundled, curated seed database (SQLite, stdlib-only) that works **fully offline, with no target
+  version ever sent to a third party**. `holly cve-sync --feed nvdcve.json` builds a full local
+  NVD-backed database; `holly scan … --cve-db cve.db` layers it on top of the seed.
 - **Fragile-host safety** — detects OT/ICS, printing and embedded gear (Modbus, S7, DNP3,
   EtherNet/IP, BACnet, JetDirect…), softens scan intensity on the loud profiles before the
   full sweep, and withholds active credential testing. A `--exclude-file` do-not-scan list
@@ -124,7 +128,7 @@ proof of exploitability. Verify every finding with the asset owner before acting
 ## Build & test
 
 ```sh
-python3 -B -m unittest discover -s tests -v    # 88 tests, no network beyond localhost
+python3 -B -m unittest discover -s tests -v    # 109 tests, no network beyond localhost
 python3 -B demo.py                             # synthetic end-to-end run against loopback
 python3 -B build.py                            # rebuild dist/Holly-Field.run + SHA256SUMS
 ```
