@@ -104,6 +104,32 @@
     <div class="progress"><i id="progress-bar"></i><em id="progress-text">standing by</em></div>
   </div>
 
+  <!-- Holly — your hunting companion -->
+  <div class="companion" id="companion" data-mood="idle">
+    <div class="holly-av" aria-hidden="true">
+      <svg id="holly-sigil" viewBox="0 0 64 64" width="56" height="56">
+        <circle class="ring r1" cx="32" cy="32" r="28"/>
+        <circle class="ring r2" cx="32" cy="32" r="21"/>
+        <polygon class="ears" points="20,16 26,4 30,18 34,4 40,16"/>
+        <circle class="eye" cx="32" cy="34" r="8"/>
+        <circle class="pupil" cx="32" cy="34" r="3.4"/>
+        <circle class="spark" cx="32" cy="32" r="30"/>
+      </svg>
+    </div>
+    <div class="holly-say">
+      <div class="holly-name">HOLLY <span class="holly-mood" id="holly-mood">standing by</span></div>
+      <div class="holly-voice" id="holly-voice">Arm a scope and I'll start the hunt.</div>
+    </div>
+    <div class="holly-xp">
+      <div class="xp-top"><span class="lvl">LVL <b id="op-level">1</b></span>
+        <span class="trophies">🏆 <b id="op-trophies">0</b></span>
+        <span class="streak" id="op-streak" hidden>🔥 <b id="op-streak-n">0</b></span></div>
+      <div class="xp-track"><i id="xp-bar"></i></div>
+      <div class="xp-text" id="xp-text">0 XP</div>
+    </div>
+  </div>
+  <div class="trophy-shelf" id="trophies" aria-label="Trophy case"></div>
+
   <div class="stages" id="stages"></div>
 
   <div class="deck-grid">

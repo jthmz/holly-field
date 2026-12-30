@@ -26,6 +26,87 @@ const state = {
   ports: "top", profiles: {}, running: false, es: null, t0: 0, raf: 0,
 };
 
+/* ---------------- Holly, the hunting companion ---------------- */
+const SEV_XP = { critical: 25, high: 12, medium: 5, low: 2, info: 1 };
+const holly = {
+  xp: 0, trophies: 0, streak: 0, lastHostSay: 0, mood: "idle",
+  LINES: {
+    enter: ["On the hunt. Let's see what's on this wire.", "Scope armed. Tracking live hosts now.",
+            "Eyes open. I'll flag anything that shouldn't be exposed."],
+    host: ["New host on the wire — tagging it.", "Got one. Adding it to the map.",
+           "Another box lights up.", "Live host found. Sniffing its ports."],
+    low: ["Noted. Minor, but it goes in the file.", "Small one. Logged."],
+    medium: ["That's worth a look. Flagged.", "Medium exposure — on the board."],
+    high: ["Now we're talking. High-severity find.", "Nice catch. That's a real exposure.",
+           "High-sev. That's a trophy."],
+    critical: ["Critical exposure. This one's a trophy. 🏆", "Jackpot — critical finding.",
+               "That's a legendary. Someone left the door wide open."],
+    doneHits: ["Sweep complete. Trophies are on the board.", "Done. Not a bad haul.",
+               "That's a wrap — check the trophy case."],
+    doneClean: ["Sweep complete. Clean in scope — nice and quiet.", "All done. Nothing alarming this pass."],
+    levelup: ["Level up. We're getting good at this.", "Ding — new level."],
+  },
+};
+const pick = (a) => a[(Math.random() * a.length) | 0];
+
+function hollySay(text, mood) {
+  const v = $("#holly-voice"); if (v && text) v.textContent = text;
+  if (mood) hollyMood(mood);
+}
+function hollyMood(mood) {
+  holly.mood = mood;
+  const c = $("#companion"); if (c) c.dataset.mood = mood;
+  const m = $("#holly-mood");
+  if (m) m.textContent = { idle: "standing by", hunting: "on the hunt",
+    alert: "exposure found", triumph: "trophy secured" }[mood] || mood;
+}
+function hollyLevel() { return 1 + Math.floor(Math.sqrt(holly.xp / 8)); }
+function hollyEnter() { holly.xp = 0; holly.trophies = 0; holly.streak = 0; hollySay(pick(holly.LINES.enter), "hunting"); hollyRenderXp(); }
+function hollyHost() {
+  const now = performance.now();
+  hollyMood(holly.mood === "alert" ? "alert" : "hunting");
+  if (now - holly.lastHostSay > 3500) { holly.lastHostSay = now; hollySay(pick(holly.LINES.host)); }
+}
+function hollyFinding(d) {
+  const before = hollyLevel();
+  holly.xp += SEV_XP[d.severity] || 1;
+  const sev = d.severity;
+  if (sev === "high" || sev === "critical") {
+    holly.trophies++; holly.streak++;
+    addTrophy(d);
+    hollySay(pick(holly.LINES[sev]), sev === "critical" ? "triumph" : "alert");
+    const s = $("#op-streak"); if (s && holly.streak > 1) { s.hidden = false; $("#op-streak-n").textContent = holly.streak; }
+  } else if (sev === "medium") {
+    hollySay(pick(holly.LINES.medium));
+  }
+  if (hollyLevel() > before) setTimeout(() => hollySay(pick(holly.LINES.levelup)), 900);
+  hollyRenderXp();
+}
+function hollyDone() {
+  if (holly.trophies > 0) hollySay(pick(holly.LINES.doneHits), "triumph");
+  else hollySay(pick(holly.LINES.doneClean), "idle");
+}
+function hollyRenderXp() {
+  const lvl = hollyLevel();
+  const cur = 8 * (lvl - 1) * (lvl - 1), next = 8 * lvl * lvl;
+  const pct = Math.max(0, Math.min(100, ((holly.xp - cur) / (next - cur)) * 100));
+  $("#op-level").textContent = lvl;
+  $("#op-trophies").textContent = holly.trophies;
+  $("#xp-bar").style.width = pct + "%";
+  $("#xp-text").textContent = holly.xp + " XP · " + (next - holly.xp) + " to next";
+}
+const RARITY = { critical: "legendary", high: "epic", medium: "rare", low: "common", info: "common" };
+function addTrophy(d) {
+  const shelf = $("#trophies"); if (!shelf) return;
+  const card = el("div", "trophy " + (RARITY[d.severity] || "common"));
+  card.append(el("span", "tr-rib", (RARITY[d.severity] || "").toUpperCase()));
+  card.append(el("div", "tr-title", d.title || "Finding"));
+  card.append(el("div", "tr-tgt", d.target || ""));
+  shelf.prepend(card);
+  card.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,1.4,.4,1)" });
+  while (shelf.childElementCount > 24) shelf.lastChild.remove();
+}
+
 /* ---------------- boot ---------------- */
 $("#ver").textContent = VERSION;
 buildModules();
@@ -148,7 +229,7 @@ function resetLaunch() { $("#launch").disabled = false; $("#launch").textContent
 function enterDeck() {
   $("#arm").hidden = true; $("#deck").hidden = false;
   state.running = true; state.t0 = performance.now();
-  tickClock(); startMap();
+  tickClock(); startMap(); hollyEnter();
 }
 
 /* ---------------- event stream ---------------- */
@@ -180,7 +261,7 @@ function handle(ev) {
 function addHost(d) {
   if (!state.hosts.has(d.ip)) {
     state.hosts.set(d.ip, { ...d, services: new Map(), sev: "info", added: performance.now() });
-    mapPing(d.ip);
+    mapPing(d.ip); hollyHost();
   } else Object.assign(state.hosts.get(d.ip), d);
   renderTable();
 }
@@ -195,6 +276,7 @@ function addFinding(d) {
   const h = state.hosts.get(d.ip);
   if (h && sevRank(d.severity) > sevRank(h.sev)) h.sev = d.severity;
   renderFinding(d);
+  hollyFinding(d);
 }
 
 const SEVS = ["info", "low", "medium", "high", "critical"];
@@ -294,6 +376,7 @@ function onDone(ev) {
   const c = ev.data && ev.data.counts || {};
   $("#progress-text").textContent = "done · " + (ev.data && ev.data.elapsed || 0) + "s";
   pushStream(ev);
+  hollyDone();
 }
 function onReport(ev) {
   const paths = ev.data && ev.data.paths || {};
